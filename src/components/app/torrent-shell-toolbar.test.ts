@@ -250,6 +250,12 @@ assert.match(login, /Web URL/);
 assert.doesNotMatch(login, /Deluge Web URL|Transmission RPC URL|qBittorrent Web URL/);
 assert.doesNotMatch(login, /Deluge Web password/);
 assert.match(login, />Password</);
+assert.match(login, /name="password"/);
+assert.match(login, /autoComplete="current-password"/);
+assert.match(login, /name="username"/);
+assert.match(login, /autoComplete="username"/);
+assert.match(login, /new FormData/);
+assert.doesNotMatch(login, /value=\{password\}/);
 assert.match(login, /Demo mode/);
 // Demo sign-in marks the session so a saved server URL is not contacted.
 assert.match(login, /persistAdmin\(opts\.adminNext\);[\s\S]{0,120}setStoredDemoSession\(opts\.demo\);/);
