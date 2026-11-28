@@ -599,8 +599,12 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
               ) : (
                 <div className="grid gap-1.5">
                   {/*
-                    Deluge has no account name. Apple Passwords will not fill a
-                    password unless this form also has a stable username.
+                    Deluge has no account name, but password managers still look
+                    for one. Without a username field here, Apple's iCloud
+                    Passwords takes the Port box as the username and lists only
+                    entries whose user name starts with "8112", i.e. none.
+                    The field must stay empty: managers filter their list by
+                    its value, so a preset name hides entries saved without one.
                   */}
                   <input
                     id="daemon-username"
@@ -608,7 +612,6 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     type="text"
                     autoComplete="username"
                     autoCapitalize="none"
-                    defaultValue="deluge"
                     tabIndex={-1}
                     aria-hidden="true"
                     className="pointer-events-none absolute start-0 top-0 -z-10 h-px w-px overflow-hidden border-0 p-0"
