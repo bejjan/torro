@@ -1,6 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
 import { NextRequest, NextResponse } from "next/server";
-import { parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { requestForcesDemo } from "@/lib/demo/admin-catalog";
 import {
   PROXY_CONNECT_TIMEOUT_MS,
   PROXY_REQUEST_TIMEOUT_MS,
@@ -41,7 +41,7 @@ export function resolveTransmissionTarget(req: NextRequest): {
   demo: boolean;
   error?: string;
 } {
-  if (parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"))?.enabled) {
+  if (requestForcesDemo(req.headers)) {
     return { target: "", demo: true };
   }
   const raw =

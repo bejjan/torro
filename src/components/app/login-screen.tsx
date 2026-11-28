@@ -19,6 +19,7 @@ import {
   defaultStoredAdminDemo,
   getStoredAdminDemo,
   setStoredAdminDemo,
+  setStoredDemoSession,
 } from "@/lib/demo/admin-catalog";
 import {
   type ClientKind,
@@ -323,6 +324,8 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     setStoredClientKind(kind);
     setStoredTlsInsecure(tlsInsecure);
     persistAdmin(opts.adminNext);
+    // Demo must reach the demo backend even when a real server URL is saved.
+    setStoredDemoSession(opts.demo);
     if (!opts.demo) {
       if (kind === "transmission") {
         setStoredTransmissionUrl(opts.target);

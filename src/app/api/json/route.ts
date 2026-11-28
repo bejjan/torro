@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { DEMO_SESSION_HEADER, parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
 import { clientKindFromRequest } from "@/lib/backend/request";
 import { handleDemoRpc, type JsonRpcRequest } from "@/lib/deluge/demo";
 import { jsonRpcError, proxyDeluge, resolveDelugeTarget } from "@/lib/deluge/proxy";
@@ -152,6 +152,7 @@ async function withUiDiff(req: NextRequest, body: JsonRpcRequest, res: NextRespo
     req.headers.get("x-qbittorrent-url") ?? "",
     req.headers.get("x-transmission-url") ?? "",
     req.headers.get("x-nova-admin-demo") ?? "",
+    req.headers.get(DEMO_SESSION_HEADER) ?? "",
   ]);
   const patched = patchUiFrame(key, requestedUiRevision(req), {
     ...result,

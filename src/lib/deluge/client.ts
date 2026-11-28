@@ -9,8 +9,11 @@ import {
 } from "@/lib/backend/client-kind";
 import {
   ADMIN_DEMO_HEADER,
+  DEMO_SESSION_HEADER,
   encodeAdminDemoHeader,
   getStoredAdminDemo,
+  getStoredDemoSession,
+  setStoredDemoSession,
 } from "@/lib/demo/admin-catalog";
 import { readLocalStorage, removeLocalStorage, storageKey, writeLocalStorage } from "@/lib/storage";
 import { normalizeQbittorrentWebUrl } from "@/lib/qbittorrent/url";
@@ -111,6 +114,11 @@ function proxyHeaders(): Record<string, string> {
   const admin = getStoredAdminDemo();
   if (admin.enabled) {
     headers[ADMIN_DEMO_HEADER] = encodeAdminDemoHeader(admin);
+    return headers;
+  }
+  // Sample demo: never attach the saved server's URL, username or password.
+  if (getStoredDemoSession()) {
+    headers[DEMO_SESSION_HEADER] = "1";
     return headers;
   }
   if (getStoredClientKind() === "transmission") {
@@ -240,6 +248,7 @@ export async function rpc<T = unknown>(
   if (method === "auth.delete_session") {
     setSessionTransmissionPassword("");
     setSessionQbittorrentPassword("");
+    setStoredDemoSession(false);
   }
   return data.result as T;
 }
