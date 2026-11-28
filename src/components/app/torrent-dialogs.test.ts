@@ -269,8 +269,16 @@ const notifyRow = properties.slice(
 assert.match(notifyRow, /<Bell className="size-4 shrink-0 text-muted-foreground" \/>/);
 assert.match(notifyRow, /Notify when this download finishes/);
 assert.match(notifyRow, /<NotifyTestButton/);
+// In the add dialog the test button is a small, muted "Test", not the full-size label.
+assert.match(notifyRow, /<NotifyTestButton\s+label="Test"\s+className="[^"]*text-muted-foreground/);
 assert.match(addSource, /NotifyTestButton/);
 assert.match(readFileSync(join(dir, "notify-test-button.tsx"), "utf8"), /Test notification/);
+assert.match(readFileSync(join(dir, "notify-test-button.tsx"), "utf8"), /aria-label=\{label === FULL_LABEL \? undefined : "Send a test notification"\}/);
+// A successful test confirms itself instead of doing nothing visible.
+assert.match(
+  readFileSync(join(dir, "notify-test-button.tsx"), "utf8"),
+  /if \(result\.ok\) \{[\s\S]*toast\.success\(NOTIFY_TEST_SENT_TITLE/
+);
 assert.match(notifyRow, /justify-between/);
 assert.ok(
   notifyRow.indexOf("<Bell") < notifyRow.indexOf("Notify when this download finishes") &&

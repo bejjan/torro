@@ -204,6 +204,18 @@ export function snapshotTorrentFinish(row: TorrentFinishRow): TorrentFinishSnaps
 export const NOTIFY_INSECURE_CONTEXT_MESSAGE =
   "Notifications need https or http://localhost — a LAN IP will not ask for permission.";
 
+/**
+ * Shown after a test notification was handed to the browser. The browser cannot
+ * tell whether the operating system then displayed it, so say where to look.
+ */
+export const NOTIFY_TEST_SENT_TITLE = "Test notification sent";
+
+export function notifyTestSentHint(isMac: boolean): string {
+  return isMac
+    ? "Nothing appeared? Allow notifications for your browser in System Settings → Notifications, and check that no Focus mode is on."
+    : "Nothing appeared? Check that your system allows notifications from your browser, and that Do Not Disturb is off.";
+}
+
 function readNotifyWindow(): { isSecureContext?: boolean; location?: { hostname?: string } } | undefined {
   if (typeof window !== "undefined") return window;
   return (globalThis as { window?: { isSecureContext?: boolean; location?: { hostname?: string } } })
