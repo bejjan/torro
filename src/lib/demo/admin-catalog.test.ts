@@ -129,6 +129,13 @@ assert.equal(storageKey("admin-demo"), "nova:admin-demo");
   }
   assert.match(client, /if \(getStoredDemoSession\(\)\) \{\s*headers\[DEMO_SESSION_HEADER\] = "1";\s*return headers;/);
   assert.match(client, /"auth\.delete_session"\) \{[^}]*setStoredDemoSession\(false\);/);
+
+  // Folders used in either kind of demo stay out of a saved real server's folder history.
+  const folders = readFileSync(new URL("../deluge/location-history-store.ts", import.meta.url), "utf8");
+  assert.match(
+    folders,
+    /getStoredAdminDemo\(\)\.enabled \|\| getStoredDemoSession\(\)\) \{\s*return locationHistoryScope\(kind, "demo"\);/
+  );
 }
 
 console.log("admin-catalog tests passed");

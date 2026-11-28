@@ -1,4 +1,4 @@
-import { getStoredAdminDemo } from "@/lib/demo/admin-catalog";
+import { getStoredAdminDemo, getStoredDemoSession } from "@/lib/demo/admin-catalog";
 import {
   locationHistoryScope,
   parseLocationHistory,
@@ -21,7 +21,10 @@ export const LOCATION_HISTORY_STORAGE_KEY = storageKey("location-history");
 /** Client kind plus connection URL of the session in this browser. */
 export function currentLocationScope(): string {
   const kind = getStoredClientKind();
-  if (getStoredAdminDemo().enabled) return locationHistoryScope(kind, "demo");
+  // Either kind of demo: its folders must not land in a saved real server's history.
+  if (getStoredAdminDemo().enabled || getStoredDemoSession()) {
+    return locationHistoryScope(kind, "demo");
+  }
   const url =
     kind === "transmission"
       ? getStoredTransmissionUrl()
