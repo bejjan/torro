@@ -176,15 +176,16 @@ function OptionGroup<T extends string>({
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const index = ids.indexOf(value);
     if (index < 0) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-      event.preventDefault();
-      onChange(ids[(index + 1) % ids.length]);
-      return;
-    }
+    let next = -1;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % ids.length;
     if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      onChange(ids[(index - 1 + ids.length) % ids.length]);
+      next = (index - 1 + ids.length) % ids.length;
     }
+    if (next < 0) return;
+    event.preventDefault();
+    onChange(ids[next]);
+    // Roving focus: follow the selection instead of staying on the old option.
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 
   return (
@@ -251,13 +252,11 @@ function ClientPicker({
   );
 }
 
-function PasswordField({
-  kind,
-  onChange,
-}: {
-  kind: ClientKind;
-  onChange: (value: string) => void;
-}) {
+/**
+ * Uncontrolled on purpose: the value is read from the form on submit, so a
+ * password manager's fill counts even when it fires no change event.
+ */
+function PasswordField({ kind, autoFocus }: { kind: ClientKind; autoFocus: boolean }) {
   return (
     <div className="grid min-w-0 gap-1.5">
       <Label htmlFor="daemon-password">Password</Label>
@@ -267,8 +266,7 @@ function PasswordField({
         key={`password-${kind}`}
         type="password"
         autoComplete="current-password"
-        autoFocus
-        onChange={(event) => onChange(event.target.value)}
+        autoFocus={autoFocus}
         className="min-w-0"
       />
     </div>
@@ -285,7 +283,10 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [qbUrl, setQbUrl] = useState(initialQbittorrentUrl);
   const [qbPort, setQbPort] = useState(initialQbittorrentPort);
   const [username, setUsername] = useState(() => initialUsername(initialKind()));
-  const [password, setPassword] = useState("");
+  // The password field is re-created when the client changes. It takes focus
+  // when the form first appears, but not when the user is moving through the
+  // client picker, which would pull focus out of it.
+  const [focusPassword, setFocusPassword] = useState(true);
   const [tlsInsecure, setTlsInsecure] = useState(
     () => typeof window !== "undefined" && getStoredTlsInsecure()
   );
@@ -309,6 +310,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     setKind(next);
     setStoredClientKind(next);
     setUsername(initialUsername(next));
+    setFocusPassword(false);
     setError(null);
   }
 
@@ -393,7 +395,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     // Password managers write the DOM value without a React change event.
-    const passwordValue = String(data.get("password") ?? password);
+    const passwordValue = String(data.get("password") ?? "");
     const usernameValue = clientUsesUsername(kind)
       ? String(data.get("username") ?? username)
       : username;
@@ -444,7 +446,8 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
       target: "",
       demo: true,
       adminNext,
-      passwordValue: password || "deluge",
+      // The demo backends' fixed password, never what was typed on the sign-in form.
+      passwordValue: "deluge",
     });
   }
 
@@ -472,6 +475,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                 aria-label="Back"
                 onClick={() => {
                   setError(null);
+                  setFocusPassword(true);
                   setView("connect");
                 }}
               >
@@ -590,7 +594,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                       className="min-w-0"
                     />
                   </div>
-                  <PasswordField kind={kind} onChange={setPassword} />
+                  <PasswordField kind={kind} autoFocus={focusPassword} />
                 </div>
               ) : (
                 <div className="grid gap-1.5">
@@ -609,7 +613,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     aria-hidden="true"
                     className="pointer-events-none absolute start-0 top-0 -z-10 h-px w-px overflow-hidden border-0 p-0"
                   />
-                  <PasswordField kind={kind} onChange={setPassword} />
+                  <PasswordField kind={kind} autoFocus={focusPassword} />
                 </div>
               )}
               <label className="flex items-center justify-between gap-3 text-sm leading-snug">

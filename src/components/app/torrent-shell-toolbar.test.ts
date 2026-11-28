@@ -256,6 +256,13 @@ assert.match(login, /name="username"/);
 assert.match(login, /autoComplete="username"/);
 assert.match(login, /new FormData/);
 assert.doesNotMatch(login, /value=\{password\}/);
+// Demo sign-in must not reuse a password typed on the connect form.
+assert.match(login, /passwordValue: "deluge"/);
+assert.doesNotMatch(login, /password \|\| "deluge"/);
+// Switching client must not pull focus out of the picker into the password field.
+assert.match(login, /autoFocus=\{autoFocus\}/);
+assert.match(login, /setFocusPassword\(false\)/);
+assert.match(login, /querySelectorAll<HTMLElement>\('\[role="radio"\]'\)\[next\]\?\.focus\(\)/);
 assert.match(login, /Demo mode/);
 // Demo sign-in marks the session so a saved server URL is not contacted.
 assert.match(login, /persistAdmin\(opts\.adminNext\);[\s\S]{0,120}setStoredDemoSession\(opts\.demo\);/);
