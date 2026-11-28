@@ -253,6 +253,8 @@ assert.match(login, />Password</);
 assert.match(login, /name="password"/);
 assert.match(login, /autoComplete="current-password"/);
 assert.match(login, /name="username"/);
+// The hidden Deluge username must be empty, or password managers hide entries saved without a user name.
+assert.doesNotMatch(login, /defaultValue="deluge"/);
 assert.match(login, /autoComplete="username"/);
 assert.match(login, /new FormData/);
 assert.doesNotMatch(login, /value=\{password\}/);
