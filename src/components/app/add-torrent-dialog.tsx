@@ -1254,7 +1254,11 @@ function PropertiesPane({
                 aria-describedby="add-notify-hint"
               />
             </label>
-            <NotifyTestButton />
+            {/* Kept small and quiet: it is a helper beside the switch, not an action of the dialog. */}
+            <NotifyTestButton
+              label="Test"
+              className="h-5 px-1.5 text-xs font-normal text-muted-foreground"
+            />
           </div>
           <span id="add-notify-hint" className="sr-only">
             Send a browser notification when this torrent finishes downloading.

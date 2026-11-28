@@ -7,7 +7,9 @@ import {
   NOTIFY_INSECURE_CONTEXT_MESSAGE,
   NOTIFY_TEST_TORRENT_ID,
   NOTIFY_TEST_TORRENT_NAME,
+  NOTIFY_TEST_SENT_TITLE,
   notifyPermissionHint,
+  notifyTestSentHint,
   parseNotifyOnComplete,
   parseNotifyTorrentIds,
   processDownloadFinishedNotifications,
@@ -355,6 +357,14 @@ void (async () => {
 
   g.window = previousWindow;
   g.Notification = previousNotification;
+
+  // After a successful test the user is told it was sent and where to look if nothing shows.
+  assert.equal(NOTIFY_TEST_SENT_TITLE, "Test notification sent");
+  assert.match(notifyTestSentHint(true), /System Settings → Notifications/);
+  assert.match(notifyTestSentHint(true), /Focus/);
+  assert.doesNotMatch(notifyTestSentHint(false), /System Settings/);
+  assert.match(notifyTestSentHint(false), /Do Not Disturb/);
+
   console.log("notify-complete tests passed");
 })().catch((err) => {
   console.error(err);
