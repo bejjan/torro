@@ -1,7 +1,26 @@
-import { readLocalStorage, storageKey, writeLocalStorage } from "../storage";
+import { readLocalStorage, removeLocalStorage, storageKey, writeLocalStorage } from "../storage";
 
 export const ADMIN_DEMO_HEADER = "x-nova-admin-demo";
 export const STORAGE_ADMIN_DEMO = storageKey("admin-demo");
+
+/**
+ * Sent while the browser is signed in to the built-in demo with the sample
+ * library. Without it the server picks demo only when no server URL is known,
+ * so a URL saved from an earlier sign-in (or set in the environment) would
+ * send the demo's requests, password included, to that real server. The
+ * load-test catalog already forces demo through ADMIN_DEMO_HEADER.
+ */
+export const DEMO_SESSION_HEADER = "x-torro-demo";
+export const STORAGE_DEMO_SESSION = storageKey("demo-session");
+
+export function getStoredDemoSession(): boolean {
+  return readLocalStorage(STORAGE_DEMO_SESSION) === "1";
+}
+
+export function setStoredDemoSession(on: boolean) {
+  if (on) writeLocalStorage(STORAGE_DEMO_SESSION, "1");
+  else removeLocalStorage(STORAGE_DEMO_SESSION);
+}
 
 export const ADMIN_DEMO_DEFAULT_COUNT = 2000;
 export const ADMIN_DEMO_MAX_COUNT = 10_000;
@@ -184,6 +203,12 @@ export function parseAdminDemoHeader(raw: string | null | undefined): AdminDemoC
   } catch {
     return null;
   }
+}
+
+/** True when a request must be answered by a demo backend, whatever server URL is configured. */
+export function requestForcesDemo(headers: { get(name: string): string | null }): boolean {
+  if (headers.get(DEMO_SESSION_HEADER) === "1") return true;
+  return Boolean(parseAdminDemoHeader(headers.get(ADMIN_DEMO_HEADER))?.enabled);
 }
 
 export function encodeAdminDemoHeader(config: AdminDemoConfig): string {

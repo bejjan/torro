@@ -1,6 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
 import { NextRequest, NextResponse } from "next/server";
-import { parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { requestForcesDemo } from "@/lib/demo/admin-catalog";
 import { normalizeDelugeWebUrl, sanitizePublicUrl } from "@/lib/deluge/web-url";
 
 /** TCP connect only. List polling and add share this; a dead host fails fast. */
@@ -49,7 +49,7 @@ export function resolveDelugeTarget(req: NextRequest): {
   demo: boolean;
   error?: string;
 } {
-  if (parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"))?.enabled) {
+  if (requestForcesDemo(req.headers)) {
     return { target: "", demo: true };
   }
   // Private/LAN hosts are allowed; this app's purpose is to reach a home NAS.
