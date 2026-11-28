@@ -191,3 +191,67 @@ export function withScopeLocations(
   );
   return Object.fromEntries(Object.entries(next).filter(([key]) => keep.has(key)));
 }
+
+const PATH_SEPARATORS = /[\\/]+/;
+
+/**
+ * How well `path` answers a typed `query` (both lower-case): lower is better,
+ * -1 is no match. The whole query is one substring, since folder names can
+ * contain spaces.
+ */
+function locationMatchRank(path: string, query: string): number {
+  if (path === query) return 0;
+  if (path.startsWith(query)) return 1;
+  const segments = path.split(PATH_SEPARATORS).filter(Boolean);
+  if (segments.at(-1)?.startsWith(query)) return 2;
+  if (segments.some((segment) => segment.startsWith(query))) return 3;
+  if (path.includes(query)) return 4;
+  // `/data/tv/` is the stored `/data/tv`: entries never end in a separator.
+  const bare = query.replace(/[\\/]+$/, "");
+  if (bare !== query && bare && path.endsWith(bare)) return 4;
+  return -1;
+}
+
+/**
+ * Remembered folders matching what was typed, best match first: the whole
+ * path, then a path starting with it, then the last folder name, any folder
+ * name, and finally a match anywhere. Ties keep the given order (recent
+ * first). Case-insensitive. A blank query returns every folder.
+ */
+export function searchLocations(paths: readonly string[], query: string): string[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...paths];
+  return paths
+    .map((path, index) => ({ path, index, rank: locationMatchRank(path.toLowerCase(), needle) }))
+    .filter((entry) => entry.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.path);
+}
+
+/**
+ * What the picker lists. Until the user types, the field's text is only what
+ * was there already (a default path), so every folder is offered; once they
+ * type, the list is searched.
+ */
+export function locationSuggestions(
+  paths: readonly string[],
+  fieldValue: string,
+  typed: boolean
+): string[] {
+  return typed ? searchLocations(paths, fieldValue) : [...paths];
+}
+
+export type LocationMatchPart = { text: string; match: boolean };
+
+/** `path` split around the first place `query` matches, for emphasis in the list. */
+export function locationMatchParts(path: string, query: string): LocationMatchPart[] {
+  const needle = query.trim().toLowerCase();
+  const at = needle ? path.toLowerCase().indexOf(needle) : -1;
+  if (at < 0) return [{ text: path, match: false }];
+  const parts: LocationMatchPart[] = [
+    { text: path.slice(0, at), match: false },
+    { text: path.slice(at, at + needle.length), match: true },
+    { text: path.slice(at + needle.length), match: false },
+  ];
+  return parts.filter((part) => part.text.length > 0);
+}

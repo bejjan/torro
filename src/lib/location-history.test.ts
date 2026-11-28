@@ -8,12 +8,15 @@ import {
   LOCATION_HISTORY_SHOWN_LIMIT,
   LOCATION_HISTORY_STORED_LIMIT,
   locationHistoryScope,
+  locationMatchParts,
+  locationSuggestions,
   normalizeLocationPath,
   parseLocationHistory,
   rankLocations,
   recordLocation,
   recordLocations,
   removeLocation,
+  searchLocations,
   usedLocationPaths,
   withScopeLocations,
   type LocationEntry,
@@ -195,6 +198,100 @@ assert.deepEqual(parseLocationHistory('"x"'), {});
   assert.equal(Object.keys(revived).length, LOCATION_HISTORY_SCOPE_LIMIT);
 }
 
+// Searching the remembered folders as the user types.
+{
+  // Given best first (recent, with the frequent ones kept), as the picker receives them.
+  const folders = [
+    "/data/linux-isos/tv",
+    "/data/linux-isos",
+    "/mnt/media/TV Shows",
+    "/mnt/media/movies",
+    "/mnt/tv-archive/old",
+    "/home/deluge/Downloads",
+    "D:\\Media\\TV",
+  ];
+
+  // Nothing typed: everything, in the given order, as a copy.
+  assert.deepEqual(searchLocations(folders, ""), folders);
+  assert.deepEqual(searchLocations(folders, "   "), folders);
+  assert.notEqual(searchLocations(folders, ""), folders);
+
+  // Case-insensitive, anywhere in the path.
+  assert.deepEqual(searchLocations(folders, "ISOS"), ["/data/linux-isos/tv", "/data/linux-isos"]);
+  assert.deepEqual(
+    searchLocations(folders, "LINUX"),
+    ["/data/linux-isos", "/data/linux-isos/tv"],
+    "a folder whose own name starts with the text comes before its children"
+  );
+  assert.deepEqual(searchLocations(folders, "eluge"), ["/home/deluge/Downloads"]);
+  assert.deepEqual(searchLocations(folders, "nothing-like-this"), []);
+
+  // Best match first: last folder name, then any folder name, then anywhere.
+  assert.deepEqual(searchLocations(folders, "tv"), [
+    "/data/linux-isos/tv",
+    "/mnt/media/TV Shows",
+    "D:\\Media\\TV",
+    "/mnt/tv-archive/old",
+  ]);
+  assert.deepEqual(searchLocations(folders, "mov"), ["/mnt/media/movies"]);
+  assert.deepEqual(
+    searchLocations(["/mnt/media/movies/4k", "/mnt/media/movies"], "mov"),
+    ["/mnt/media/movies", "/mnt/media/movies/4k"],
+    "the folder itself beats an older-ranked child of it"
+  );
+
+  // A typed path prefix, and the exact path first of all.
+  assert.deepEqual(searchLocations(folders, "/mnt"), [
+    "/mnt/media/TV Shows",
+    "/mnt/media/movies",
+    "/mnt/tv-archive/old",
+  ]);
+  assert.deepEqual(searchLocations(folders, "/data/linux-isos"), ["/data/linux-isos", "/data/linux-isos/tv"]);
+  assert.deepEqual(searchLocations(folders, "/data/linux-isos/"), ["/data/linux-isos/tv", "/data/linux-isos"]);
+  assert.deepEqual(searchLocations(folders, "/data/linux-isos/tv/"), ["/data/linux-isos/tv"]);
+
+  // The query is one substring: folder names can contain spaces.
+  assert.deepEqual(searchLocations(folders, "tv shows"), ["/mnt/media/TV Shows"]);
+  assert.deepEqual(searchLocations(folders, "shows tv"), []);
+  assert.deepEqual(searchLocations(folders, "  media/tv  "), ["/mnt/media/TV Shows"]);
+  assert.deepEqual(searchLocations(folders, "media\\tv"), ["D:\\Media\\TV"]);
+
+  // Ties keep the given order, so recent folders stay on top.
+  assert.deepEqual(searchLocations(["/b/x", "/a/x", "/c/x"], "x"), ["/b/x", "/a/x", "/c/x"]);
+  assert.deepEqual(searchLocations([], "x"), []);
+
+  // What the picker lists: everything until the user types, matches after.
+  assert.deepEqual(locationSuggestions(folders, "/home/deluge/Downloads", false), folders);
+  assert.deepEqual(locationSuggestions(folders, "/home/deluge/Downloads", true), ["/home/deluge/Downloads"]);
+  assert.deepEqual(locationSuggestions(folders, "/srv/new place", true), []);
+  assert.deepEqual(locationSuggestions(folders, "", true), folders);
+  assert.deepEqual(locationSuggestions([], "tv", false), []);
+
+  // Emphasis on the first place the text matches.
+  assert.deepEqual(locationMatchParts("/mnt/media/TV Shows", "tv"), [
+    { text: "/mnt/media/", match: false },
+    { text: "TV", match: true },
+    { text: " Shows", match: false },
+  ]);
+  assert.deepEqual(locationMatchParts("/data/tv", "/data"), [
+    { text: "/data", match: true },
+    { text: "/tv", match: false },
+  ]);
+  assert.deepEqual(locationMatchParts("/data/tv", " tv "), [
+    { text: "/data/", match: false },
+    { text: "tv", match: true },
+  ]);
+  assert.deepEqual(locationMatchParts("/data/tv", ""), [{ text: "/data/tv", match: false }]);
+  assert.deepEqual(locationMatchParts("/data/tv", "/data/tv/"), [{ text: "/data/tv", match: false }]);
+  for (const [path, query] of [
+    ["/mnt/media/TV Shows", "tv"],
+    ["/data/tv", "zzz"],
+    ["/data/tv", ""],
+  ] as const) {
+    assert.equal(locationMatchParts(path, query).map((part) => part.text).join(""), path);
+  }
+}
+
 // Wiring: stored under the legacy `nova:` prefix, recorded only on success, UI stays thin.
 {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -220,11 +317,30 @@ assert.deepEqual(parseLocationHistory('"x"'), {});
     assert.doesNotMatch(source, /lastUsed|\.sort\(/, "ranking stays in the pure module");
   }
 
-  // The field is still a plain text input; the picker only fills it in.
-  assert.match(input, /onChange=\{\(event\) => onValueChange\(event\.target\.value\)\}/);
+  // The field is a combobox over the remembered folders, and still free text.
+  assert.match(input, /from "@base-ui\/react\/autocomplete"/);
+  assert.match(input, /<Autocomplete\.Input\s+ref=\{fieldRef\}/);
+  assert.match(input, /<Autocomplete\.List aria-label="Recent locations"/);
+  assert.match(input, /<Autocomplete\.Item\s+value=\{path\}/);
+  assert.match(input, /onValueChange\(next\);/);
+  // Matching is the pure module's, not Base UI's filter and not inline code.
+  assert.match(input, /const shown = locationSuggestions\(locations, value, typed\);/);
+  assert.match(input, /filteredItems=\{shown\}/);
+  assert.doesNotMatch(input, /toLowerCase|\.includes\(|\.filter\(/);
+  // Only open with something to show, so Return and Escape are never spent on an empty list.
+  assert.match(input, /open=\{open && shown\.length > 0\}/);
+  // Typing never highlights by itself: Return on typed text is left to the form.
+  // Arrow Down opening the list does, so Return then picks instead of submitting.
+  assert.match(input, /autoHighlight=\{openedByArrow \? "always" : false\}/);
+  assert.match(input, /setOpenedByArrow\(details\.reason === "list-navigation"\);/);
+  // Base UI clears the field on Escape when the list is closed; a path must survive.
+  assert.match(input, /if \(details\.reason === "escape-key"\) return;/);
+  // Forget: a pointer button per row, and Shift+Delete on the highlighted row.
   assert.match(input, /aria-label="Recent locations"/);
   assert.match(input, /aria-label=\{`Forget \$\{path\}`\}/);
-  assert.match(input, /onForget\(path\)/);
+  assert.match(input, /onClick=\{\(\) => forget\(path\)\}/);
+  assert.match(input, /forget\(highlighted\);/);
+  assert.match(input, /onForget\(path\);/);
   assert.match(input, /const hasHistory = locations\.length > 0 && !disabled;/);
 
   // Add: both path fields, recorded after the add went through.

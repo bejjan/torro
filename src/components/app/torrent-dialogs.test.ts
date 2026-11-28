@@ -202,11 +202,11 @@ assert.match(addDialog, /locationInputRef\.current/);
 assert.match(addDialog, /input\.focus\(\)/);
 assert.match(addDialog, /input\.select\(\)/);
 assert.match(addDialog, /requestAnimationFrame/);
-// The download location is a LocationInput (text field plus recent folders); it hands the ref to its input.
+// The download location is a LocationInput (a combobox over recent folders); it hands the ref to its input.
 assert.match(properties, /<LocationInput\s+inputRef=\{locationInputRef\}/);
 assert.match(
   readFileSync(join(dir, "location-input.tsx"), "utf8"),
-  /const fieldRef = inputRef \?\? ownRef;[\s\S]*<Input\s+ref=\{fieldRef\}/
+  /const fieldRef = inputRef \?\? ownRef;[\s\S]*<Autocomplete\.Input\s+ref=\{fieldRef\}\s+render=\{<Input /
 );
 assert.match(queuePane, /ref=\{addSourceRef\}/);
 assert.doesNotMatch(queuePane, /autoFocus/);
