@@ -1,26 +1,38 @@
 import packageJson from "../../../package.json";
+import { clientDisplayName, type ClientKind } from "@/lib/backend/client-kind";
 
 export const ABOUT_APP_NAME = "torro";
-export const ABOUT_TAGLINE = "modern Web UI for Deluge, Transmission, and qBittorrent";
+export const ABOUT_TAGLINE = "A modern web UI for Deluge, Transmission, and qBittorrent.";
 export const ABOUT_LICENSE = "GPL-3.0";
 export const ABOUT_LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html";
-export const ABOUT_PROJECT_LABEL = "Deluge project";
+export const ABOUT_PROJECT_LABEL = "Deluge website";
 export const ABOUT_PROJECT_URL = "https://www.deluge-torrent.org/";
-export const ABOUT_TRANSMISSION_LABEL = "Transmission project";
+export const ABOUT_TRANSMISSION_LABEL = "Transmission website";
 export const ABOUT_TRANSMISSION_URL = "https://transmissionbt.com/";
-export const ABOUT_QBITTORRENT_LABEL = "qBittorrent project";
+export const ABOUT_QBITTORRENT_LABEL = "qBittorrent website";
 export const ABOUT_QBITTORRENT_URL = "https://www.qbittorrent.org/";
-export const ABOUT_DAEMON_UNAVAILABLE =
-  "Daemon version is unavailable while not connected.";
+export const ABOUT_NOT_CONNECTED = "Not connected";
+export const ABOUT_UNAVAILABLE = "Unavailable";
 
 /** UI version from package.json. */
 export const UI_VERSION: string = packageJson.version;
 
+/**
+ * Deluge-shaped RPC methods. Deluge 2 serves the daemon version as
+ * `daemon.get_version`; there is no `core.get_version`.
+ */
 export const ABOUT_RPC = {
   connected: "web.connected",
-  daemonVersion: "core.get_version",
+  daemonVersion: "daemon.get_version",
   libtorrentVersion: "core.get_libtorrent_version",
 } as const;
+
+/** The project website linked from the About dialog, per connected client. */
+export const ABOUT_CLIENT_LINKS: Record<ClientKind, { label: string; url: string }> = {
+  deluge: { label: ABOUT_PROJECT_LABEL, url: ABOUT_PROJECT_URL },
+  transmission: { label: ABOUT_TRANSMISSION_LABEL, url: ABOUT_TRANSMISSION_URL },
+  qbittorrent: { label: ABOUT_QBITTORRENT_LABEL, url: ABOUT_QBITTORRENT_URL },
+};
 
 export type AboutRpc = <T = unknown>(method: string, params?: unknown[]) => Promise<T>;
 
@@ -29,6 +41,13 @@ export type AboutInfo = {
   connected: boolean;
   daemonVersion: string | null;
   libtorrentVersion: string | null;
+};
+
+export type AboutVersionRow = {
+  label: string;
+  value: string | null;
+  /** The value comes from the connected client, so it needs a connection. */
+  fromClient: boolean;
 };
 
 function versionString(value: unknown): string | null {
@@ -76,4 +95,36 @@ export async function loadAboutInfo(call: AboutRpc, uiVersion = UI_VERSION): Pro
     daemonVersion,
     libtorrentVersion,
   };
+}
+
+/** "v5.0.2" → "5.0.2"; a bare client name (an adapter's fallback) is no version. */
+function clientVersion(kind: ClientKind, value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (value === clientDisplayName(kind)) return null;
+  return value.replace(/^v(?=\d)/, "");
+}
+
+/**
+ * Rows for the About dialog, labelled after the connected client: Deluge and
+ * qBittorrent report libtorrent, Transmission reports its RPC version.
+ */
+export function aboutVersionRows(kind: ClientKind, info: AboutInfo | null): AboutVersionRow[] {
+  const rows: AboutVersionRow[] = [
+    { label: ABOUT_APP_NAME, value: info?.uiVersion ?? UI_VERSION, fromClient: false },
+    {
+      label: clientDisplayName(kind),
+      value: clientVersion(kind, info?.daemonVersion),
+      fromClient: true,
+    },
+  ];
+  if (kind === "transmission") {
+    rows.push({
+      label: "RPC version",
+      value: info?.libtorrentVersion?.replace(/^RPC\s+/i, "") || null,
+      fromClient: true,
+    });
+  } else {
+    rows.push({ label: "libtorrent", value: info?.libtorrentVersion ?? null, fromClient: true });
+  }
+  return rows;
 }

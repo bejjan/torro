@@ -406,6 +406,7 @@ export async function handleTransmissionCompat(
         for (const key of keys) out[key] = cfg[key];
         return { id, result: out, error: null };
       }
+      case "daemon.get_version":
       case "core.get_version":
         return { id, result: (await fetchSession(demo, live, admin)).version || "Transmission", error: null };
       case "core.get_libtorrent_version": {

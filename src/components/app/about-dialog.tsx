@@ -1,47 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/app/brand";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { clientDisplayName, getStoredClientKind, rpc } from "@/lib/deluge/client";
+import { getStoredClientKind, rpc, type ClientKind } from "@/lib/deluge/client";
 import {
   ABOUT_APP_NAME,
-  ABOUT_DAEMON_UNAVAILABLE,
+  ABOUT_CLIENT_LINKS,
   ABOUT_LICENSE,
   ABOUT_LICENSE_URL,
-  ABOUT_PROJECT_LABEL,
-  ABOUT_PROJECT_URL,
-  ABOUT_QBITTORRENT_LABEL,
-  ABOUT_QBITTORRENT_URL,
+  ABOUT_NOT_CONNECTED,
   ABOUT_TAGLINE,
-  ABOUT_TRANSMISSION_LABEL,
-  ABOUT_TRANSMISSION_URL,
-  UI_VERSION,
+  ABOUT_UNAVAILABLE,
+  aboutVersionRows,
   loadAboutInfo,
   type AboutInfo,
+  type AboutVersionRow,
 } from "@/lib/deluge/about";
+import { cn } from "@/lib/utils";
 
 function VersionRow({
-  label,
-  value,
+  row,
   loading,
+  connected,
 }: {
-  label: string;
-  value: string | null;
-  loading?: boolean;
+  row: AboutVersionRow;
+  loading: boolean;
+  connected: boolean;
 }) {
+  let text = row.value;
+  if (row.fromClient && loading) text = "…";
+  else if (row.fromClient && !connected) text = ABOUT_NOT_CONNECTED;
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono tabular-nums text-foreground">
-        {loading ? "…" : value ?? "Unavailable"}
+    <div className="flex items-baseline justify-between gap-4 px-3 py-2">
+      <dt className="shrink-0 text-muted-foreground">{row.label}</dt>
+      <dd
+        className={cn(
+          "min-w-0 truncate text-right font-medium tabular-nums",
+          text ? "text-foreground" : "text-muted-foreground"
+        )}
+        title={text ?? undefined}
+      >
+        {text ?? ABOUT_UNAVAILABLE}
       </dd>
     </div>
   );
@@ -56,10 +62,15 @@ export function AboutDialog({
 }) {
   const [info, setInfo] = useState<AboutInfo | null>(null);
   const [loading, setLoading] = useState(false);
+  const [kind, setKind] = useState<ClientKind>("deluge");
+  // Focus the dialog itself, not the first link, so opening it from the
+  // keyboard does not ring (or let Enter follow) the license link.
+  const popupRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    setKind(getStoredClientKind());
     setLoading(true);
     void loadAboutInfo(rpc)
       .then((next) => {
@@ -73,50 +84,36 @@ export function AboutDialog({
     };
   }, [open]);
 
+  const rows = aboutVersionRows(kind, info);
+  const clientLink = ABOUT_CLIENT_LINKS[kind];
+  const connected = info?.connected ?? true;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-3 sm:max-w-sm">
-        <DialogHeader className="items-center text-center">
-          <Brand className="justify-center" markClassName="size-10" />
-          <DialogTitle className="sr-only">About {ABOUT_APP_NAME}</DialogTitle>
-          <DialogDescription>{ABOUT_TAGLINE}</DialogDescription>
-        </DialogHeader>
-        <dl className="grid gap-1.5 text-sm">
-          <VersionRow label="This UI" value={info?.uiVersion ?? UI_VERSION} />
-          <VersionRow
-            label={clientDisplayName(getStoredClientKind())}
-            value={info?.daemonVersion ?? null}
-            loading={loading}
+      <DialogContent ref={popupRef} initialFocus={popupRef} className="gap-5 pt-6 sm:max-w-sm">
+        <DialogHeader className="items-center gap-3 text-center">
+          <Brand
+            className="flex-col gap-2"
+            markClassName="size-12"
+            wordmarkClassName="text-xl"
           />
-          {getStoredClientKind() !== "transmission" ? (
-            <VersionRow
-              label="libtorrent"
-              value={info?.libtorrentVersion ?? null}
-              loading={loading}
-            />
-          ) : null}
+          <DialogTitle className="sr-only">About {ABOUT_APP_NAME}</DialogTitle>
+          <DialogDescription className="max-w-64 text-balance">{ABOUT_TAGLINE}</DialogDescription>
+        </DialogHeader>
+        <dl className="divide-y rounded-lg border text-sm">
+          {rows.map((row) => (
+            <VersionRow key={row.label} row={row} loading={loading} connected={connected} />
+          ))}
         </dl>
-        {!loading && info && !info.connected ? (
-          <p className="text-center text-xs text-muted-foreground">{ABOUT_DAEMON_UNAVAILABLE}</p>
-        ) : null}
-        <p className="text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground">
+        <p className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-muted-foreground [&_a]:whitespace-nowrap [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground">
           <a href={ABOUT_LICENSE_URL} target="_blank" rel="noreferrer">
-            {ABOUT_LICENSE}
+            {ABOUT_LICENSE} license
           </a>
-          {" · "}
-          <a href={ABOUT_PROJECT_URL} target="_blank" rel="noreferrer">
-            {ABOUT_PROJECT_LABEL}
-          </a>
-          {" · "}
-          <a href={ABOUT_TRANSMISSION_URL} target="_blank" rel="noreferrer">
-            {ABOUT_TRANSMISSION_LABEL}
-          </a>
-          {" · "}
-          <a href={ABOUT_QBITTORRENT_URL} target="_blank" rel="noreferrer">
-            {ABOUT_QBITTORRENT_LABEL}
+          <span aria-hidden>·</span>
+          <a href={clientLink.url} target="_blank" rel="noreferrer">
+            {clientLink.label}
           </a>
         </p>
-        <DialogFooter showCloseButton className="m-0" />
       </DialogContent>
     </Dialog>
   );
