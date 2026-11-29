@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { adminDemoHeaderValue, parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
 import { handleTransmissionDemoRpc } from "@/lib/transmission/demo";
 import type { TransmissionRpcRequest } from "@/lib/transmission/types";
 import {
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (resolved.demo) {
     const demo = handleTransmissionDemoRpc(
       body,
-      parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"))
+      parseAdminDemoHeader(adminDemoHeaderValue(req.headers))
     );
     return withTransmissionCookies(NextResponse.json(demo), undefined, authSetCookie(req));
   }

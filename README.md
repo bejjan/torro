@@ -84,7 +84,7 @@ Demo mode keeps an in-memory session (survives Next.js hot reload) and simulates
 
 On the connection screen, click **Demo mode**, pick Deluge, Transmission, or qBittorrent, and choose **Load test** instead of **Sample library**. Set **Torrent count** (default 2000, max 10 000), and optionally the **RNG seed** and the share of torrents that are seeding, downloading, or paused; the remainder become checking, queued, and error. Click **Start demo**. No daemon is contacted.
 
-This builds a separate in-memory catalog (stable if you keep the RNG seed) so the real table, sidebar filters, details pane, and polling run against thousands of torrents. 10 000 rows will be slow. Settings persist in `localStorage` under `nova:admin-demo`.
+This builds a separate in-memory catalog (stable if you keep the RNG seed) so the real table, sidebar filters, details pane, and polling run against thousands of torrents. 10 000 rows will be slow. Settings persist in `localStorage` under `torro:admin-demo`.
 
 ## Connecting
 

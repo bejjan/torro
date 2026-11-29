@@ -23,7 +23,7 @@ import type {
 } from "./types";
 
 const DEMO_PASSWORD = "deluge";
-export const QB_SESSION_COOKIE = "nova_qb_session";
+export const QB_SESSION_COOKIE = "torro_qb_session";
 
 type UploadRecord = {
   name: string;
@@ -51,8 +51,8 @@ interface QbDemoState {
 }
 
 type GlobalQb = typeof globalThis & {
-  __novaQbittorrentDemo?: QbDemoState;
-  __novaQbittorrentAdminDemo?: { key: string; state: QbDemoState };
+  __torroQbittorrentDemo?: QbDemoState;
+  __torroQbittorrentAdminDemo?: { key: string; state: QbDemoState };
 };
 
 const qbSessions = new Set<string>();
@@ -397,25 +397,25 @@ function getState(admin?: AdminDemoConfig | null): QbDemoState {
   const g = globalThis as GlobalQb;
   if (admin?.enabled) {
     const key = adminDemoCacheKey(admin);
-    if (!g.__novaQbittorrentAdminDemo || g.__novaQbittorrentAdminDemo.key !== key) {
+    if (!g.__torroQbittorrentAdminDemo || g.__torroQbittorrentAdminDemo.key !== key) {
       const specs = generateSyntheticTorrentSpecs(admin);
       const torrents = specs.map((spec) => torrentFromSpec(spec));
       const labels = specs.map((s) => s.label).filter((label): label is string => Boolean(label));
-      g.__novaQbittorrentAdminDemo = {
+      g.__torroQbittorrentAdminDemo = {
         key,
         state: emptyQbState(torrents, categoriesFromLabels(labels)),
       };
     }
-    return g.__novaQbittorrentAdminDemo.state;
+    return g.__torroQbittorrentAdminDemo.state;
   }
-  if (!g.__novaQbittorrentDemo) {
-    g.__novaQbittorrentDemo = emptyQbState(seedTorrents(), defaultCategories());
+  if (!g.__torroQbittorrentDemo) {
+    g.__torroQbittorrentDemo = emptyQbState(seedTorrents(), defaultCategories());
   }
-  return g.__novaQbittorrentDemo;
+  return g.__torroQbittorrentDemo;
 }
 
 export function resetQbittorrentAdminDemo() {
-  delete (globalThis as GlobalQb).__novaQbittorrentAdminDemo;
+  delete (globalThis as GlobalQb).__torroQbittorrentAdminDemo;
 }
 
 function tickDownloads(state: QbDemoState) {
@@ -642,7 +642,7 @@ export function handleQbittorrentDemoUpload(
   admin?: AdminDemoConfig | null
 ) {
   const infoHash = fakeHash(name + String(size));
-  const path = `/tmp/nova-qb-${infoHash}.torrent`;
+  const path = `/tmp/torro-qb-${infoHash}.torrent`;
   getState(admin).uploads[path] = {
     name: name.replace(/\.torrent$/i, "") || name,
     size: size || 400 * 1024 ** 2,

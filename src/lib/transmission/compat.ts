@@ -34,6 +34,7 @@ import {
   trackerEditToTransmissionArgs,
   uniqueLabels,
 } from "./map";
+import { clearAuthCookies, LEGACY_TX_AUTH_COOKIE, TX_AUTH_COOKIE } from "@/lib/backend/auth-cookies";
 import { TORRENT_GET_FIELDS, type TransmissionRpcResponse, type TransmissionSession, type TransmissionTorrent } from "./types";
 
 export interface CompatResult {
@@ -135,7 +136,7 @@ export async function handleTransmissionCompat(
     }
     if (method === "auth.delete_session") {
       const cookies = demo ? [logoutTransmissionDemo(opts.cookieHeader, admin)] : [];
-      cookies.push("nova_tx_auth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+      cookies.push(...clearAuthCookies(TX_AUTH_COOKIE, LEGACY_TX_AUTH_COOKIE));
       return { id, result: true, error: null, setCookie: cookies };
     }
     if (!OPEN.has(method) && demo && !isTransmissionDemoAuthed(opts.cookieHeader, admin)) {

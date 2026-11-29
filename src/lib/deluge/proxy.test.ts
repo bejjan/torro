@@ -55,7 +55,7 @@ assert.equal(PROXY_REQUEST_TIMEOUT_MS, 60_000);
   const demo = resolveDelugeTarget(req({ "x-deluge-url": "http://192.168.1.10:8112", "x-torro-demo": "1" }));
   assert.deepEqual(demo, { target: "", demo: true });
   const loadTest = resolveDelugeTarget(
-    req({ "x-deluge-url": "http://192.168.1.10:8112", "x-nova-admin-demo": JSON.stringify({ enabled: true, count: 5 }) })
+    req({ "x-deluge-url": "http://192.168.1.10:8112", "x-torro-admin-demo": JSON.stringify({ enabled: true, count: 5 }) })
   );
   assert.deepEqual(loadTest, { target: "", demo: true });
   // Only the exact marker counts.

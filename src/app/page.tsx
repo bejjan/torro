@@ -1,5 +1,5 @@
-import { NovaApp } from "@/components/app/nova-app";
+import { TorroApp } from "@/components/app/torro-app";
 
 export default function Home() {
-  return <NovaApp />;
+  return <TorroApp />;
 }

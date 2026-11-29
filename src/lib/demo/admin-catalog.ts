@@ -1,6 +1,13 @@
 import { readLocalStorage, removeLocalStorage, storageKey, writeLocalStorage } from "../storage";
 
-export const ADMIN_DEMO_HEADER = "x-nova-admin-demo";
+export const ADMIN_DEMO_HEADER = "x-torro-admin-demo";
+/** Name before the rename to torro. Still accepted, so a tab opened before an update keeps working. */
+export const LEGACY_ADMIN_DEMO_HEADER = "x-nova-admin-demo";
+
+/** The load-test demo header from a request, under its current or its old name. */
+export function adminDemoHeaderValue(headers: { get(name: string): string | null }): string | null {
+  return headers.get(ADMIN_DEMO_HEADER) ?? headers.get(LEGACY_ADMIN_DEMO_HEADER);
+}
 export const STORAGE_ADMIN_DEMO = storageKey("admin-demo");
 
 /**
@@ -208,7 +215,7 @@ export function parseAdminDemoHeader(raw: string | null | undefined): AdminDemoC
 /** True when a request must be answered by a demo backend, whatever server URL is configured. */
 export function requestForcesDemo(headers: { get(name: string): string | null }): boolean {
   if (headers.get(DEMO_SESSION_HEADER) === "1") return true;
-  return Boolean(parseAdminDemoHeader(headers.get(ADMIN_DEMO_HEADER))?.enabled);
+  return Boolean(parseAdminDemoHeader(adminDemoHeaderValue(headers))?.enabled);
 }
 
 export function encodeAdminDemoHeader(config: AdminDemoConfig): string {

@@ -1,3 +1,4 @@
+import { LEGACY_QB_AUTH_COOKIE, QB_AUTH_COOKIE } from "@/lib/backend/auth-cookies";
 import { Agent, fetch as undiciFetch } from "undici";
 import { NextRequest, NextResponse } from "next/server";
 import { requestForcesDemo } from "@/lib/demo/admin-catalog";
@@ -72,7 +73,8 @@ export function qbittorrentCredentials(req: NextRequest): { username: string; pa
   const username = req.headers.get("x-qbittorrent-username") ?? "";
   const password = req.headers.get("x-qbittorrent-password") ?? "";
   if (username || password) return { username, password };
-  const fromCookie = parseCookie(req.headers.get("cookie"))["nova_qb_auth"];
+  const cookies = parseCookie(req.headers.get("cookie"));
+  const fromCookie = cookies[QB_AUTH_COOKIE] ?? cookies[LEGACY_QB_AUTH_COOKIE];
   if (fromCookie) {
     try {
       const decoded = Buffer.from(fromCookie, "base64").toString("utf8");
@@ -92,7 +94,7 @@ export function authSetCookie(req: NextRequest): string | null {
     return null;
   }
   const token = Buffer.from(`${username}:${password}`).toString("base64");
-  return `nova_qb_auth=${token}; Path=/; HttpOnly; SameSite=Lax`;
+  return `${QB_AUTH_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax`;
 }
 
 function looksLikeJson(text: string): boolean {

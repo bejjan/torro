@@ -275,7 +275,7 @@ assert.match(login, /h-10 min-w-0 flex-1/);
 assert.match(login, /Sample library/);
 assert.match(login, /Load test/);
 assert.match(login, /Torrent count/);
-assert.match(login, /nova:admin-demo|setStoredAdminDemo|admin-demo/);
+assert.match(login, /setStoredAdminDemo/);
 assert.match(login, /stripExplicitPort/);
 assert.match(login, /submitFormOnInputEnter/);
 assert.match(login, /type="submit"/);

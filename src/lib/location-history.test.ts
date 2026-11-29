@@ -292,7 +292,7 @@ assert.deepEqual(parseLocationHistory('"x"'), {});
   }
 }
 
-// Wiring: stored under the legacy `nova:` prefix, recorded only on success, UI stays thin.
+// Wiring: stored under the `torro:` prefix, recorded only on success, UI stays thin.
 {
   const here = dirname(fileURLToPath(import.meta.url));
   const read = (path: string) => readFileSync(join(here, path), "utf8");
@@ -303,7 +303,7 @@ assert.deepEqual(parseLocationHistory('"x"'), {});
   const dialogs = read("../components/app/torrent-dialogs.tsx");
   const options = read("../components/app/torrent-options-form.tsx");
 
-  assert.equal(storageKey("location-history"), "nova:location-history");
+  assert.equal(storageKey("location-history"), "torro:location-history");
   assert.match(store, /LOCATION_HISTORY_STORAGE_KEY = storageKey\("location-history"\)/);
   assert.match(store, /from "@\/lib\/storage"/);
   assert.doesNotMatch(store, /localStorage\./, "goes through src/lib/storage.ts");

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DEMO_SESSION_HEADER, parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { adminDemoHeaderValue, DEMO_SESSION_HEADER, parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
 import { clientKindFromRequest } from "@/lib/backend/request";
 import { handleDemoRpc, type JsonRpcRequest } from "@/lib/deluge/demo";
 import { jsonRpcError, proxyDeluge, resolveDelugeTarget } from "@/lib/deluge/proxy";
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const resolved = resolveDelugeTarget(req);
   if (resolved.error) return jsonRpcError(body.id ?? null, resolved.error, 400);
   if (resolved.demo) {
-    const admin = parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"));
+    const admin = parseAdminDemoHeader(adminDemoHeaderValue(req.headers));
     const demo = handleDemoRpc(body, req.headers.get("cookie"), admin);
     const res = NextResponse.json({ id: demo.id, result: demo.result, error: demo.error });
     if (demo.setCookie) res.headers.append("Set-Cookie", demo.setCookie);
@@ -79,7 +79,7 @@ async function handleTransmissionJson(req: NextRequest, body: JsonRpcRequest) {
       cookieHeader: req.headers.get("cookie"),
       live,
       password: req.headers.get("x-transmission-password") ?? "",
-      admin: parseAdminDemoHeader(req.headers.get("x-nova-admin-demo")),
+      admin: parseAdminDemoHeader(adminDemoHeaderValue(req.headers)),
     });
     const res = NextResponse.json({ id: demo.id, result: demo.result, error: demo.error });
     const cookies = demo.setCookie == null ? [] : Array.isArray(demo.setCookie) ? demo.setCookie : [demo.setCookie];
@@ -112,7 +112,7 @@ async function handleQbittorrentJson(req: NextRequest, body: JsonRpcRequest) {
       live,
       username: creds.username,
       password: creds.password,
-      admin: parseAdminDemoHeader(req.headers.get("x-nova-admin-demo")),
+      admin: parseAdminDemoHeader(adminDemoHeaderValue(req.headers)),
     });
     const res = NextResponse.json({ id: demo.id, result: demo.result, error: demo.error });
     const cookies = demo.setCookie == null ? [] : Array.isArray(demo.setCookie) ? demo.setCookie : [demo.setCookie];
@@ -151,7 +151,7 @@ async function withUiDiff(req: NextRequest, body: JsonRpcRequest, res: NextRespo
     req.headers.get("x-deluge-url") ?? "",
     req.headers.get("x-qbittorrent-url") ?? "",
     req.headers.get("x-transmission-url") ?? "",
-    req.headers.get("x-nova-admin-demo") ?? "",
+    adminDemoHeaderValue(req.headers) ?? "",
     req.headers.get(DEMO_SESSION_HEADER) ?? "",
   ]);
   const patched = patchUiFrame(key, requestedUiRevision(req), {

@@ -90,8 +90,8 @@ interface DemoState {
 }
 
 type GlobalDemo = typeof globalThis & {
-  __delugeNovaDemo?: DemoState;
-  __delugeNovaAdminDemo?: { key: string; state: DemoState };
+  __torroDelugeDemo?: DemoState;
+  __torroDelugeAdminDemo?: { key: string; state: DemoState };
 };
 
 const delugeSessions = new Set<string>();
@@ -751,19 +751,19 @@ function getState(admin?: AdminDemoConfig | null): DemoState {
   const g = globalThis as GlobalDemo;
   if (admin?.enabled) {
     const key = adminDemoCacheKey(admin);
-    if (!g.__delugeNovaAdminDemo || g.__delugeNovaAdminDemo.key !== key) {
+    if (!g.__torroDelugeAdminDemo || g.__torroDelugeAdminDemo.key !== key) {
       const torrents = createAdminTorrents(admin);
       const state = createState(torrents);
       for (const extra of Object.values(torrents)) {
         const label = extra.status.label;
         if (label && !(label in state.labels)) state.labels[label] = defaultLabelOptions();
       }
-      g.__delugeNovaAdminDemo = { key, state };
+      g.__torroDelugeAdminDemo = { key, state };
     }
-    return g.__delugeNovaAdminDemo.state;
+    return g.__torroDelugeAdminDemo.state;
   }
-  if (!g.__delugeNovaDemo) g.__delugeNovaDemo = createState();
-  const state = g.__delugeNovaDemo;
+  if (!g.__torroDelugeDemo) g.__torroDelugeDemo = createState();
+  const state = g.__torroDelugeDemo;
   if (state.connectedHostId === undefined) {
     state.connectedHostId = state.connected ? HOST_ID : null;
   }
@@ -781,7 +781,7 @@ function getState(admin?: AdminDemoConfig | null): DemoState {
 }
 
 export function resetDelugeAdminDemo() {
-  delete (globalThis as GlobalDemo).__delugeNovaAdminDemo;
+  delete (globalThis as GlobalDemo).__torroDelugeAdminDemo;
 }
 
 function requireAuth(cookieHeader: string | null, admin?: AdminDemoConfig | null) {

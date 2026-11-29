@@ -4,7 +4,7 @@ import { encodeTorrentUploadBytes } from "./upload-multipart";
 const payload = Buffer.from("d4:infod4:name4:demoe e", "utf8");
 const encoded = encodeTorrentUploadBytes(payload, 'ubuntu.iso.torrent');
 
-assert.match(encoded.contentType, /^multipart\/form-data; boundary=----DelugeNova[0-9a-f]+$/);
+assert.match(encoded.contentType, /^multipart\/form-data; boundary=----Torro[0-9a-f]+$/);
 const boundary = encoded.contentType.split("boundary=")[1];
 const body = encoded.body.toString("latin1");
 assert.ok(body.includes(`name="file"`));
