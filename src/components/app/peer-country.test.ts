@@ -39,6 +39,22 @@ const named = html("Germany");
 assert.match(named, /Germany/);
 assert.doesNotMatch(named, /<img/i);
 
+// flagOnly: the flag alone, named by its code for tooltips and screen readers.
+const flagOnly = renderToStaticMarkup(createElement(PeerCountry, { country: "DE", flagOnly: true }));
+assert.match(flagOnly, /🇩🇪/);
+assert.match(flagOnly, /role="img"/);
+assert.match(flagOnly, /aria-label="DE"/);
+assert.match(flagOnly, /title="DE"/);
+assert.doesNotMatch(flagOnly, />DE</);
+const flagOnlyUnknown = renderToStaticMarkup(createElement(PeerCountry, { country: "??", flagOnly: true }));
+assert.doesNotMatch(flagOnlyUnknown, /—/);
+assert.match(flagOnlyUnknown, /aria-hidden="true"/);
+assert.match(flagOnlyUnknown, /w-4 shrink-0/);
+const flagOnlyNamed = renderToStaticMarkup(createElement(PeerCountry, { country: "Germany", flagOnly: true }));
+assert.match(flagOnlyNamed, /title="Germany"/);
+assert.match(flagOnlyNamed, /sr-only">Germany</);
+assert.match(flagOnlyNamed, /w-4 shrink-0/);
+
 const dir = dirname(fileURLToPath(import.meta.url));
 const details = readFileSync(join(dir, "torrent-details.tsx"), "utf8");
 assert.match(details, /PeerCountry/);

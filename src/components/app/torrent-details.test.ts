@@ -167,40 +167,72 @@ assert.doesNotMatch(details, /@min-\[480px\]:grid-cols-2/);
 assert.doesNotMatch(details, /items-baseline justify-between/);
 assert.doesNotMatch(details, /min-w-0 text-right tabular/);
 assert.doesNotMatch(details, /grid-cols-\[auto_minmax\(0,1fr\)\]/);
-assert.match(details, /grid min-w-0 grid-cols-\[38%_1fr\] gap-x-3/);
+// Status: a narrow fixed label column instead of 38% of the pane.
+assert.match(details, /grid min-w-0 grid-cols-\[6\.5rem_minmax\(0,1fr\)\] gap-x-3/);
+assert.doesNotMatch(details, /grid-cols-\[38%_1fr\]/);
 assert.doesNotMatch(details, /grid min-w-0 grid-cols-2 gap-x-3/);
 assert.match(details, /min-w-0 text-left tabular/);
-assert.match(details, /min-w-0 text-left text-muted-foreground/);
+assert.match(details, /min-w-0 truncate text-left text-muted-foreground/);
 assert.match(details, /text-sm @min-\[36rem\]:text-\[15px\]/);
 assert.doesNotMatch(details, /@min-\[36rem\]:text-base/);
 assert.match(details, /large=\{variant === "dialog"\}/);
 assert.doesNotMatch(details, /border-b pb-1 font-semibold/);
 assert.match(details, /font-semibold text-foreground/);
 assert.match(details, /grid min-w-0 divide-y/);
-assert.match(details, /py-4 first:pt-0 last:pb-0/);
-assert.match(details, /title="Transfer"/);
-assert.match(details, /title="State"/);
+assert.match(details, /py-4 last:pb-0/);
+// Summary first: state badge, a thin progress track (gone once complete), then
+// speeds only while data moves. The name is the inspector title, not a row.
+assert.match(details, /<StatusProgress torrent=\{torrent\} complete=\{complete\}/);
+assert.match(details, /complete \? null : \(\s*<div\s+role="progressbar"/);
+assert.match(details, /h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-muted/);
+assert.doesNotMatch(details, /h-1\.5 min-w-0 overflow-hidden rounded-full/);
+assert.match(details, /\{moving \? \(\s*<StatusRow\s+label="Speed"/);
+assert.match(details, /label="Transferred"/);
+assert.doesNotMatch(details, /label="Name"/);
+assert.doesNotMatch(details, /label="Download speed"/);
+assert.doesNotMatch(details, /title="Transfer"/);
+assert.doesNotMatch(details, /title="State"/);
+assert.match(details, /title="Swarm"/);
 assert.match(details, /title="Times"/);
 assert.match(details, /title="Paths"/);
+assert.match(details, /title="Info"/);
 assert.doesNotMatch(details, /@min-\[360px\]:grid-cols-2/);
 assert.doesNotMatch(details, /@min-\[640px\]:grid-cols-3/);
-assert.match(details, /@min-\[520px\]:hidden/);
-assert.match(details, /overflow-x-auto @min-\[520px\]:block/);
+// Peers: one table at every width (no card list in narrow panes); the client
+// column only appears when there is room for it.
+assert.doesNotMatch(details, /@min-\[520px\]:hidden/);
+assert.doesNotMatch(details, /rounded-md border border-border bg-muted\/40 px-2\.5/);
+assert.match(details, /<PeerCountry country=\{p\.country\} flagOnly \/>/);
+assert.match(details, /hidden w-\[34%\] pr-2 @min-\[30rem\]:table-cell/);
+assert.match(details, /title=\{p\.client \? `\$\{p\.ip\} · \$\{p\.client\}` : p\.ip\}/);
 assert.match(details, /min-w-0 truncate py-1 pr-2 font-mono text-xs" title=\{t\.url\}/);
 assert.doesNotMatch(details, /hash=\{torrentId\}/);
 assert.doesNotMatch(details, /sm:grid-cols-2 lg:grid-cols-3/);
 
 const options = readFileSync(join(dir, "torrent-options-form.tsx"), "utf8");
-assert.match(options, /@min-\[440px\]:grid-cols-2/);
+// Options: plain headed groups like Status (no boxes), two columns when wide.
+assert.match(options, /grid min-w-0 grid-cols-1 gap-x-8 @min-\[40rem\]:grid-cols-2/);
+assert.doesNotMatch(options, /@min-\[440px\]:grid-cols-2/);
+assert.doesNotMatch(options, /rounded-md border border-border bg-muted/);
+assert.match(options, /border-t py-4 first:border-t-0 first:pt-0/);
 assert.doesNotMatch(options, /@min-\[40rem\]:grid-cols-4/);
 assert.doesNotMatch(options, /grid-cols-4/);
 assert.match(options, /col-span-full/);
 assert.doesNotMatch(options, /@min-\[440px\]:col-span-2/);
 assert.match(options, /min-w-0 w-full font-mono/);
-assert.match(options, /grid-cols-\[minmax\(0,1fr\)_auto\]/);
+assert.match(options, /grid min-h-7 min-w-0 grid-cols-\[7\.5rem_minmax\(0,1fr\)\]/);
+assert.match(options, /block min-w-0 truncate text-sm font-normal text-muted-foreground/);
+assert.doesNotMatch(options, /grid-cols-\[minmax\(0,1fr\)_auto\]/);
+// Empty means unlimited for all four limits; the unit sits inside the field.
+assert.match(options, /optionLimitInput\(torrent\.max_download_speed\)/);
+assert.match(options, /optionLimitInput\(torrent\.max_upload_speed\)/);
+assert.doesNotMatch(options, /String\(torrent\.max_(download|upload)_speed\)/);
+assert.match(options, /suffix && value\.trim\(\) \? \(\s*<span className="pointer-events-none absolute inset-y-0 right-2\.5/);
+assert.doesNotMatch(options, /w-10 shrink-0 text-xs text-muted-foreground/);
 assert.match(options, /optionLimitInput\(torrent\.max_connections\)/);
 assert.match(options, /optionLimitInput\(torrent\.max_upload_slots\)/);
-assert.match(options, /placeholder="Unlimited"/);
+assert.match(options, /placeholder=\{unlimited \? "Unlimited" : undefined\}/);
+assert.equal((options.match(/ unlimited \/>/g) ?? []).length, 4, "all four limits read Unlimited when empty");
 assert.match(details, /key=\{`\$\{torrentId\}:\$\{typeof detail\.max_connections === "number"/);
 assert.doesNotMatch(options, /String\(torrent\.max_connections\)/);
 assert.doesNotMatch(options, /String\(torrent\.max_upload_slots\)/);

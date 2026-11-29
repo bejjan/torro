@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   delugePriorityFromQbittorrent,
+  mapQbittorrentPeers,
   mapQbittorrentState,
   mapQbittorrentTorrent,
   mapSessionStats,
@@ -118,5 +119,16 @@ assert.equal(summed.upload_rate, 15);
 assert.equal(mapSessionStats({ dl_info_speed: 999, up_info_speed: 1 }, [
   { hash: "a", name: "a", dlspeed: 100, upspeed: 10 },
 ]).download_rate, 999);
+
+// Peers: the ISO code wins over the country name, so the Peers tab can show a flag.
+{
+  const [peer] = mapQbittorrentPeers({
+    "1.2.3.4:6881": { ip: "1.2.3.4", port: 6881, country: "Germany", country_code: "de" },
+  });
+  assert.equal(peer.country, "de");
+  assert.equal(peer.ip, "1.2.3.4:6881");
+  assert.equal(mapQbittorrentPeers({ x: { ip: "5.6.7.8", country: "Sweden" } })[0].country, "Sweden");
+  assert.equal(mapQbittorrentPeers({ x: { ip: "5.6.7.8" } })[0].country, "");
+}
 
 console.log("qbittorrent map tests passed");

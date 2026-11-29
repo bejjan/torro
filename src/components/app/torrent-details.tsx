@@ -57,6 +57,7 @@ import {
   formatTorrentEta,
   formatTorrentRate,
   formatSwarmCount,
+  isTorrentComplete,
 } from "@/lib/deluge/format";
 import { normalizeTorrentStatus } from "@/lib/deluge/torrent-name";
 import type { DetailsDock } from "@/lib/deluge/ui-layout";
@@ -602,49 +603,64 @@ function statusTypeClass(large?: boolean) {
   return large ? "text-sm @min-[36rem]:text-[15px]" : "text-sm";
 }
 
+// A narrow fixed label column, so values line up across groups. The longest
+// label ("Tracker status") still fits on one line.
+const STATUS_LIST_CLASS =
+  "grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 @min-[36rem]:grid-cols-[7.5rem_minmax(0,1fr)]";
+
 function StatusGrid({ torrent, large }: { torrent: TorrentStatus; large?: boolean }) {
   const type = statusTypeClass(large);
+  const complete = isTorrentComplete(torrent.progress);
+  const moving = torrent.download_payload_rate > 0 || torrent.upload_payload_rate > 0;
   return (
     <div className="grid min-w-0 divide-y">
-      <StatusGroup title="Transfer" type={type}>
-        <div className="grid min-w-0 gap-1.5">
-          <StatusFieldList type={type}>
-            <StatusRow label="Progress" value={formatProgress(torrent.progress)} type={type} />
-          </StatusFieldList>
-          <div className="h-1.5 min-w-0 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
-            <div
-              className={cn("h-full rounded-full", stateBarClass(torrent.state))}
-              style={{ width: `${Math.min(100, Math.max(0, torrent.progress))}%` }}
+      {/* Summary: what is happening now. Speeds show only while data is moving,
+          so a finished, idle torrent is not a column of dashes. */}
+      <section className="grid min-w-0 gap-3 pb-4">
+        <StatusProgress torrent={torrent} complete={complete} type={type} />
+        <StatusFieldList type={type}>
+          {moving ? (
+            <StatusRow
+              label="Speed"
+              value={
+                <PairValue
+                  down={torrent.download_payload_rate > 0 ? formatRate(torrent.download_payload_rate) : null}
+                  up={torrent.upload_payload_rate > 0 ? formatRate(torrent.upload_payload_rate) : null}
+                />
+              }
+              type={type}
             />
-          </div>
-        </div>
-        <StatusFieldList type={type}>
-          <StatusRow label="Downloaded" value={formatBytes(torrent.total_payload_download)} type={type} />
-          <StatusRow label="Uploaded" value={formatBytes(torrent.total_payload_upload)} type={type} />
-          <StatusRow label="Download speed" value={formatTorrentRate(torrent.download_payload_rate)} type={type} />
-          <StatusRow label="Upload speed" value={formatTorrentRate(torrent.upload_payload_rate)} type={type} />
-        </StatusFieldList>
-      </StatusGroup>
-      <StatusGroup title="State" type={type}>
-        <StatusFieldList type={type}>
-          <StatusRow label="Name" value={torrent.name} wrap type={type} />
+          ) : null}
           <StatusRow
-            label="State"
-            value={<StateBadge state={torrent.state} message={torrent.message} />}
+            label="Transferred"
+            value={
+              <PairValue
+                down={formatBytes(torrent.total_payload_download)}
+                up={formatBytes(torrent.total_payload_upload)}
+              />
+            }
             type={type}
           />
           <StatusRow
             label="Size"
-            value={`${formatBytes(torrent.total_done)} / ${formatBytes(torrent.total_wanted)}`}
+            value={
+              complete
+                ? formatBytes(torrent.total_wanted)
+                : `${formatBytes(torrent.total_done)} of ${formatBytes(torrent.total_wanted)}`
+            }
             type={type}
           />
-          <StatusRow label="ETA" value={formatTorrentEta(torrent.eta, torrent.progress)} type={type} />
+          {complete ? null : (
+            <StatusRow label="ETA" value={formatTorrentEta(torrent.eta, torrent.progress)} type={type} />
+          )}
           <StatusRow label="Ratio" value={formatRatio(torrent.ratio)} type={type} />
+        </StatusFieldList>
+      </section>
+      <StatusGroup title="Swarm" type={type}>
+        <StatusFieldList type={type}>
           <StatusRow label="Seeds" value={formatSwarmCount(torrent.num_seeds, torrent.total_seeds)} type={type} />
           <StatusRow label="Peers" value={formatSwarmCount(torrent.num_peers, torrent.total_peers)} type={type} />
           <StatusRow label="Availability" value={torrent.distributed_copies.toFixed(3)} type={type} />
-          <StatusRow label="Label" value={torrent.label || "—"} type={type} />
-          <StatusRow label="Owner" value={torrent.owner || "—"} type={type} />
         </StatusFieldList>
       </StatusGroup>
       <StatusGroup title="Times" type={type}>
@@ -657,13 +673,15 @@ function StatusGrid({ torrent, large }: { torrent: TorrentStatus; large?: boolea
       </StatusGroup>
       <StatusGroup title="Paths" type={type}>
         <StatusFieldList type={type}>
-          <StatusRow label="Tracker" value={torrent.tracker_host} wrap type={type} />
-          <StatusRow label="Tracker status" value={torrent.tracker_status} wrap type={type} />
-          <StatusRow label="Download folder" value={torrent.download_location} wrap type={type} />
+          <StatusRow label="Folder" value={torrent.download_location || "—"} wrap type={type} />
+          <StatusRow label="Tracker" value={torrent.tracker_host || "—"} wrap type={type} />
+          <StatusRow label="Tracker status" value={torrent.tracker_status || "—"} wrap type={type} />
         </StatusFieldList>
       </StatusGroup>
       <StatusGroup title="Info" type={type}>
         <StatusFieldList type={type}>
+          <StatusRow label="Label" value={torrent.label || "—"} type={type} />
+          <StatusRow label="Owner" value={torrent.owner || "—"} type={type} />
           <StatusRow
             label="Pieces"
             value={`${torrent.num_pieces} × ${formatBytes(torrent.piece_length, 0)}`}
@@ -678,6 +696,60 @@ function StatusGrid({ torrent, large }: { torrent: TorrentStatus; large?: boolea
   );
 }
 
+// State and progress on one line. The bar is a thin track beside the badge, and
+// it is left out once the torrent is complete.
+function StatusProgress({
+  torrent,
+  complete,
+  type,
+}: {
+  torrent: TorrentStatus;
+  complete: boolean;
+  type: string;
+}) {
+  return (
+    <div className={cn("flex min-w-0 items-center gap-2.5", type)}>
+      <StateBadge state={torrent.state} message={torrent.message} />
+      {complete ? null : (
+        <div
+          role="progressbar"
+          aria-label="Progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(torrent.progress)}
+          className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className={cn("h-full rounded-full opacity-80", stateBarClass(torrent.state))}
+            style={{ width: `${Math.min(100, Math.max(0, torrent.progress))}%` }}
+          />
+        </div>
+      )}
+      <span className={cn("shrink-0 tabular text-muted-foreground", complete && "ml-auto")}>
+        {formatProgress(torrent.progress)}
+      </span>
+    </div>
+  );
+}
+
+// Down and up side by side; a `null` half (an idle direction) is left out.
+function PairValue({ down, up }: { down: string | null; up: string | null }) {
+  return (
+    <span className="flex min-w-0 gap-x-3 truncate">
+      {down != null ? (
+        <span className="truncate">
+          <span className="text-muted-foreground">↓</span> {down}
+        </span>
+      ) : null}
+      {up != null ? (
+        <span className="truncate">
+          <span className="text-muted-foreground">↑</span> {up}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function StatusGroup({
   title,
   type,
@@ -688,7 +760,7 @@ function StatusGroup({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid min-w-0 gap-2 py-4 first:pt-0 last:pb-0">
+    <section className="grid min-w-0 gap-2 py-4 last:pb-0">
       <h3 className={cn("font-semibold text-foreground", type)}>{title}</h3>
       {children}
     </section>
@@ -696,11 +768,7 @@ function StatusGroup({
 }
 
 function StatusFieldList({ children, type }: { children: React.ReactNode; type: string }) {
-  return (
-    <dl className={cn("grid min-w-0 grid-cols-[38%_1fr] gap-x-3 gap-y-1.5", type)}>
-      {children}
-    </dl>
-  );
+  return <dl className={cn(STATUS_LIST_CLASS, type)}>{children}</dl>;
 }
 
 function StatusRow({
@@ -717,7 +785,7 @@ function StatusRow({
   const text = typeof value === "string" ? value : undefined;
   return (
     <>
-      <dt className={cn("min-w-0 text-left text-muted-foreground", type)}>{label}</dt>
+      <dt className={cn("min-w-0 truncate text-left text-muted-foreground", type)}>{label}</dt>
       <dd
         className={cn("min-w-0 text-left tabular", type, wrap ? "break-all" : "truncate")}
         title={text}
@@ -728,69 +796,43 @@ function StatusRow({
   );
 }
 
+// One table at every width, styled like the Trackers list. Narrow panes drop the
+// client column (it stays in the row tooltip); wide ones add it back.
+const PEER_HEAD_CLASS = "py-1 font-medium";
+const PEER_NUM_CLASS = "py-1 pl-2 text-right tabular whitespace-nowrap";
+
 function PeerTable({ peers }: { peers: TorrentPeer[] }) {
   if (!peers.length) return <Muted>No connected peers.</Muted>;
   return (
-    <div className="min-w-0">
-      <ul className="grid gap-2 @min-[520px]:hidden">
+    <table className="w-full table-fixed text-sm">
+      <thead className="text-left text-xs text-muted-foreground">
+        <tr>
+          <th className={cn(PEER_HEAD_CLASS, "pr-2")}>Address</th>
+          <th className={cn(PEER_HEAD_CLASS, "hidden w-[34%] pr-2 @min-[30rem]:table-cell")}>Client</th>
+          <th className={cn(PEER_HEAD_CLASS, "w-14 text-right")}>Progress</th>
+          <th className={cn(PEER_HEAD_CLASS, "w-[4.75rem] text-right")}>Down</th>
+          <th className={cn(PEER_HEAD_CLASS, "w-[4.75rem] text-right")}>Up</th>
+        </tr>
+      </thead>
+      <tbody>
         {peers.map((p, i) => (
-          <li
-            key={`${p.ip}-${i}`}
-            className="min-w-0 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 dark:bg-muted/25"
-          >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <PeerCountry country={p.country} />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs" title={p.ip}>
-                {p.ip}
+          <tr key={`${p.ip}-${i}`} className="border-t" title={p.client ? `${p.ip} · ${p.client}` : p.ip}>
+            <td className="py-1 pr-2">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <PeerCountry country={p.country} flagOnly />
+                <span className="min-w-0 truncate font-mono text-xs">{p.ip}</span>
               </span>
-              {p.seed ? <span className="shrink-0 text-[11px] text-muted-foreground">Seed</span> : null}
-            </div>
-            <div className="mt-0.5 min-w-0 truncate text-xs text-muted-foreground" title={p.client}>
+            </td>
+            <td className="hidden truncate py-1 pr-2 text-muted-foreground @min-[30rem]:table-cell">
               {p.client}
-            </div>
-            <div className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 text-xs tabular">
-              <span>{formatProgress(p.progress * 100)}</span>
-              <span>↓ {formatRate(p.down_speed)}</span>
-              <span>↑ {formatRate(p.up_speed)}</span>
-            </div>
-          </li>
+            </td>
+            <td className={PEER_NUM_CLASS}>{formatProgress(p.progress * 100)}</td>
+            <td className={PEER_NUM_CLASS}>{formatTorrentRate(p.down_speed)}</td>
+            <td className={PEER_NUM_CLASS}>{formatTorrentRate(p.up_speed)}</td>
+          </tr>
         ))}
-      </ul>
-      <div className="hidden min-w-0 overflow-x-auto @min-[520px]:block">
-        <table className="w-full min-w-[28rem] text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="py-1 pr-2 font-medium">IP</th>
-              <th className="py-1 pr-2 font-medium">Client</th>
-              <th className="py-1 pr-2 font-medium">Country</th>
-              <th className="py-1 pr-2 font-medium">Progress</th>
-              <th className="py-1 pr-2 font-medium">Down</th>
-              <th className="py-1 pr-2 font-medium">Up</th>
-              <th className="hidden py-1 font-medium @min-[640px]:table-cell">Seed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {peers.map((p, i) => (
-              <tr key={`${p.ip}-${i}`} className="border-t">
-                <td className="max-w-[9rem] truncate py-1 pr-2 font-mono text-xs" title={p.ip}>
-                  {p.ip}
-                </td>
-                <td className="max-w-[10rem] truncate py-1 pr-2" title={p.client}>
-                  {p.client}
-                </td>
-                <td className="py-1 pr-2">
-                  <PeerCountry country={p.country} />
-                </td>
-                <td className="py-1 pr-2 tabular">{formatProgress(p.progress * 100)}</td>
-                <td className="py-1 pr-2 tabular">{formatRate(p.down_speed)}</td>
-                <td className="py-1 pr-2 tabular">{formatRate(p.up_speed)}</td>
-                <td className="hidden py-1 @min-[640px]:table-cell">{p.seed ? "Yes" : "No"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      </tbody>
+    </table>
   );
 }
 
