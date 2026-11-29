@@ -15,7 +15,7 @@ import {
 import { readFileSync } from "node:fs";
 import { storageKey } from "../storage";
 
-assert.equal(storageKey("admin-demo"), "nova:admin-demo");
+assert.equal(storageKey("admin-demo"), "torro:admin-demo");
 
 {
   const cfg = clampAdminDemoConfig({
@@ -106,16 +106,21 @@ assert.equal(storageKey("admin-demo"), "nova:admin-demo");
 // Demo sessions are marked explicitly instead of being inferred from a missing server URL.
 {
   assert.equal(DEMO_SESSION_HEADER, "x-torro-demo");
-  assert.equal(STORAGE_DEMO_SESSION, "nova:demo-session");
+  assert.equal(STORAGE_DEMO_SESSION, "torro:demo-session");
   assert.equal(requestForcesDemo(new Headers()), false);
   assert.equal(requestForcesDemo(new Headers({ "x-torro-demo": "1" })), true);
   assert.equal(requestForcesDemo(new Headers({ "x-torro-demo": "true" })), false);
+  assert.equal(
+    requestForcesDemo(new Headers({ "x-torro-admin-demo": JSON.stringify({ enabled: true }) })),
+    true
+  );
+  // The header's name before the rename is still accepted, so a tab opened before an update keeps working.
   assert.equal(
     requestForcesDemo(new Headers({ "x-nova-admin-demo": JSON.stringify({ enabled: true }) })),
     true
   );
   assert.equal(
-    requestForcesDemo(new Headers({ "x-nova-admin-demo": JSON.stringify({ enabled: false }) })),
+    requestForcesDemo(new Headers({ "x-torro-admin-demo": JSON.stringify({ enabled: false }) })),
     false
   );
 

@@ -10,7 +10,7 @@ import { resolveTransmissionTarget } from "./proxy";
   const demo = resolveTransmissionTarget(req({ "x-transmission-url": "http://192.168.1.10:9091", "x-torro-demo": "1" }));
   assert.deepEqual(demo, { target: "", demo: true });
   const loadTest = resolveTransmissionTarget(
-    req({ "x-transmission-url": "http://192.168.1.10:9091", "x-nova-admin-demo": JSON.stringify({ enabled: true, count: 5 }) })
+    req({ "x-transmission-url": "http://192.168.1.10:9091", "x-torro-admin-demo": JSON.stringify({ enabled: true, count: 5 }) })
   );
   assert.deepEqual(loadTest, { target: "", demo: true });
   // Only the exact marker counts.

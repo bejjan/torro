@@ -17,7 +17,7 @@ import {
 } from "./types";
 
 const DEMO_PASSWORD = "deluge";
-export const TX_SESSION_COOKIE = "nova_tx_session";
+export const TX_SESSION_COOKIE = "torro_tx_session";
 
 type UploadRecord = {
   name: string;
@@ -40,8 +40,8 @@ interface TxDemoState {
 }
 
 type GlobalTx = typeof globalThis & {
-  __novaTransmissionDemo?: TxDemoState;
-  __novaTransmissionAdminDemo?: { key: string; state: TxDemoState };
+  __torroTransmissionDemo?: TxDemoState;
+  __torroTransmissionAdminDemo?: { key: string; state: TxDemoState };
 };
 
 const txSessions = new Set<string>();
@@ -387,25 +387,25 @@ function getState(admin?: AdminDemoConfig | null): TxDemoState {
   const g = globalThis as GlobalTx;
   if (admin?.enabled) {
     const key = adminDemoCacheKey(admin);
-    if (!g.__novaTransmissionAdminDemo || g.__novaTransmissionAdminDemo.key !== key) {
+    if (!g.__torroTransmissionAdminDemo || g.__torroTransmissionAdminDemo.key !== key) {
       const specs = generateSyntheticTorrentSpecs(admin);
       const torrents = specs.map((spec, i) => torrentFromSpec(spec, i + 1));
       const labels = specs.map((s) => s.label).filter((label): label is string => Boolean(label));
-      g.__novaTransmissionAdminDemo = {
+      g.__torroTransmissionAdminDemo = {
         key,
         state: emptyTxState(torrents, torrents.length + 1, labels),
       };
     }
-    return g.__novaTransmissionAdminDemo.state;
+    return g.__torroTransmissionAdminDemo.state;
   }
-  if (!g.__novaTransmissionDemo) {
-    g.__novaTransmissionDemo = emptyTxState(seedTorrents(), 10, ["linux", "movies"]);
+  if (!g.__torroTransmissionDemo) {
+    g.__torroTransmissionDemo = emptyTxState(seedTorrents(), 10, ["linux", "movies"]);
   }
-  return g.__novaTransmissionDemo;
+  return g.__torroTransmissionDemo;
 }
 
 export function resetTransmissionAdminDemo() {
-  delete (globalThis as GlobalTx).__novaTransmissionAdminDemo;
+  delete (globalThis as GlobalTx).__torroTransmissionAdminDemo;
 }
 
 function tickDownloads(state: TxDemoState) {
@@ -554,7 +554,7 @@ export function handleTransmissionDemoUpload(
   admin?: AdminDemoConfig | null
 ) {
   const infoHash = fakeHash(name + String(size));
-  const path = `/tmp/nova-tx-${infoHash}.torrent`;
+  const path = `/tmp/torro-tx-${infoHash}.torrent`;
   getState(admin).uploads[path] = {
     name: name.replace(/\.torrent$/i, "") || name,
     size: size || 400 * 1024 ** 2,

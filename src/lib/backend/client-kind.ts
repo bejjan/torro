@@ -1,4 +1,11 @@
-import { readLocalStorage, removeLocalStorage, storageKey, writeLocalStorage } from "@/lib/storage";
+import {
+  readLocalStorage,
+  readSessionStorage,
+  removeLocalStorage,
+  removeSessionStorage,
+  storageKey,
+  writeLocalStorage,
+} from "@/lib/storage";
 
 export const CLIENT_KINDS = ["deluge", "transmission", "qbittorrent"] as const;
 export type ClientKind = (typeof CLIENT_KINDS)[number];
@@ -42,7 +49,7 @@ export function setStoredTransmissionUsername(username: string) {
 export function getSessionTransmissionPassword(): string {
   if (typeof window === "undefined") return "";
   try {
-    return sessionStorage.getItem(TRANSMISSION_PASSWORD_SESSION_KEY) ?? "";
+    return readSessionStorage(TRANSMISSION_PASSWORD_SESSION_KEY) ?? "";
   } catch {
     return "";
   }
@@ -51,7 +58,7 @@ export function getSessionTransmissionPassword(): string {
 export function setSessionTransmissionPassword(password: string) {
   if (typeof window === "undefined") return;
   try {
-    if (!password) sessionStorage.removeItem(TRANSMISSION_PASSWORD_SESSION_KEY);
+    if (!password) removeSessionStorage(TRANSMISSION_PASSWORD_SESSION_KEY);
     else sessionStorage.setItem(TRANSMISSION_PASSWORD_SESSION_KEY, password);
   } catch {
     /* quota / private mode */
@@ -74,7 +81,7 @@ export function setStoredQbittorrentUsername(username: string) {
 export function getSessionQbittorrentPassword(): string {
   if (typeof window === "undefined") return "";
   try {
-    return sessionStorage.getItem(QBITTORRENT_PASSWORD_SESSION_KEY) ?? "";
+    return readSessionStorage(QBITTORRENT_PASSWORD_SESSION_KEY) ?? "";
   } catch {
     return "";
   }
@@ -83,7 +90,7 @@ export function getSessionQbittorrentPassword(): string {
 export function setSessionQbittorrentPassword(password: string) {
   if (typeof window === "undefined") return;
   try {
-    if (!password) sessionStorage.removeItem(QBITTORRENT_PASSWORD_SESSION_KEY);
+    if (!password) removeSessionStorage(QBITTORRENT_PASSWORD_SESSION_KEY);
     else sessionStorage.setItem(QBITTORRENT_PASSWORD_SESSION_KEY, password);
   } catch {
     /* quota / private mode */

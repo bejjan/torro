@@ -9,7 +9,7 @@ import { TorrentShell } from "@/components/app/torrent-shell";
 
 type Phase = "boot" | "login" | "hosts" | "main";
 
-export function NovaApp() {
+export function TorroApp() {
   const [phase, setPhase] = useState<Phase>("boot");
 
   const advance = useCallback(async () => {

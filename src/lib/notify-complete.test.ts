@@ -25,12 +25,12 @@ import {
   NOTIFY_ON_COMPLETE_STORAGE_KEY,
   NOTIFY_TORRENT_IDS_STORAGE_KEY,
 } from "./notify-complete";
-import { storageKey, legacyStorageKey } from "./storage";
+import { storageKey, legacyStorageKeys } from "./storage";
 
 assert.equal(NOTIFY_ON_COMPLETE_STORAGE_KEY, storageKey("notify-on-complete"));
 assert.equal(NOTIFY_TORRENT_IDS_STORAGE_KEY, storageKey("notify-torrent-ids"));
-assert.equal(legacyStorageKey("notify-on-complete"), "deluge-nova:notify-on-complete");
-assert.equal(legacyStorageKey("notify-torrent-ids"), "deluge-nova:notify-torrent-ids");
+assert.deepEqual(legacyStorageKeys("notify-on-complete"), ["nova:notify-on-complete", "deluge-nova:notify-on-complete"]);
+assert.deepEqual(legacyStorageKeys("notify-torrent-ids"), ["nova:notify-torrent-ids", "deluge-nova:notify-torrent-ids"]);
 
 assert.equal(parseNotifyOnComplete(null), false);
 assert.equal(parseNotifyOnComplete(""), false);

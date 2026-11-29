@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { adminDemoHeaderValue, parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
 import { clientKindFromRequest } from "@/lib/backend/request";
 import { handleDemoUpload } from "@/lib/deluge/demo";
 import { proxyDeluge, resolveDelugeTarget, uploadError } from "@/lib/deluge/proxy";
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
   if (resolved.demo) {
     return NextResponse.json(
-      handleDemoUpload(name, size, parseAdminDemoHeader(req.headers.get("x-nova-admin-demo")))
+      handleDemoUpload(name, size, parseAdminDemoHeader(adminDemoHeaderValue(req.headers)))
     );
   }
   if (!file) {
@@ -65,7 +65,7 @@ async function handleTransmissionUpload(req: NextRequest) {
       name,
       size,
       bytes.toString("base64"),
-      parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"))
+      parseAdminDemoHeader(adminDemoHeaderValue(req.headers))
     )
   );
 }
@@ -89,7 +89,7 @@ async function handleQbittorrentUpload(req: NextRequest) {
       name,
       size,
       bytes.toString("base64"),
-      parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"))
+      parseAdminDemoHeader(adminDemoHeaderValue(req.headers))
     )
   );
 }

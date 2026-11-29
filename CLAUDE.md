@@ -33,6 +33,6 @@ Before starting the dev server, check whether one is already listening on 43123.
 ## Conventions
 
 - Never read or write `ref.current` during render (`react-hooks/refs` is an error). Sync latest-value refs in an effect, or use state.
-- Legacy names are intentional, do not rename them in passing: the package is `nova`, and `nova:` localStorage keys and the `x-nova-admin-demo` header are still in use.
+- The project was called nova (and deluge-nova before that). Browser storage keys and the sign-in cookies were renamed to `torro`; `src/lib/storage.ts` and `src/lib/backend/auth-cookies.ts` still read the old names so existing users keep their settings and sign-ins. Keep those fallbacks; use `torro` for anything new.
 - `.worktrees/` holds nested checkouts and `scripts/nas-rebuild.sh` is a local helper; both are gitignored. Leave them alone.
 - Branches are named `pr/<topic>` and merged to `main` through GitHub pull requests on `bejjan/torro`.

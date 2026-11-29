@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
+import { adminDemoHeaderValue, parseAdminDemoHeader } from "@/lib/demo/admin-catalog";
 import { findUploadedFile } from "@/lib/deluge/upload-multipart";
 import { handleTransmissionDemoUpload } from "@/lib/transmission/demo";
 import { resolveTransmissionTarget, transmissionUploadError } from "@/lib/transmission/proxy";
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       file.name || "upload.torrent",
       file.size,
       bytes.toString("base64"),
-      parseAdminDemoHeader(req.headers.get("x-nova-admin-demo"))
+      parseAdminDemoHeader(adminDemoHeaderValue(req.headers))
     )
   );
 }

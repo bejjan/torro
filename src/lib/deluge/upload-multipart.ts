@@ -30,7 +30,7 @@ export function encodeTorrentUploadBytes(
   filename: string
 ): { body: Buffer; contentType: string } {
   const safeName = (filename || "upload.torrent").replace(/[\r\n"]/g, "_");
-  const boundary = `----DelugeNova${randomBytes(16).toString("hex")}`;
+  const boundary = `----Torro${randomBytes(16).toString("hex")}`;
   const header = Buffer.from(
     `--${boundary}\r\n` +
       `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n` +

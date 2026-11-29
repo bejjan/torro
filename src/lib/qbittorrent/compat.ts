@@ -15,6 +15,7 @@ import {
   setQbittorrentDemoWebConfig,
 } from "./demo";
 import { isQbittorrentLoginOk, QbittorrentProxyError } from "./proxy";
+import { clearAuthCookies, LEGACY_QB_AUTH_COOKIE, QB_AUTH_COOKIE } from "@/lib/backend/auth-cookies";
 import {
   coreConfigToPrefs,
   filesTreeFromQbittorrent,
@@ -206,7 +207,7 @@ export async function handleQbittorrentCompat(
           /* ignore */
         }
       }
-      cookies.push("nova_qb_auth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+      cookies.push(...clearAuthCookies(QB_AUTH_COOKIE, LEGACY_QB_AUTH_COOKIE));
       return { id, result: true, error: null, setCookie: cookies };
     }
     if (!OPEN.has(method) && demo && !isQbittorrentDemoAuthed(opts.cookieHeader, admin)) {

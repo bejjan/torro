@@ -1,3 +1,4 @@
+import { LEGACY_TX_AUTH_COOKIE, TX_AUTH_COOKIE } from "@/lib/backend/auth-cookies";
 import { Agent, fetch as undiciFetch } from "undici";
 import { NextRequest, NextResponse } from "next/server";
 import { requestForcesDemo } from "@/lib/demo/admin-catalog";
@@ -14,7 +15,7 @@ import { normalizeTransmissionRpcUrl, sanitizePublicUrl } from "./url";
 import type { TransmissionRpcRequest, TransmissionRpcResponse } from "./types";
 
 const SESSION_HEADER = "x-transmission-session-id";
-const SESSION_COOKIE = "nova_tx_csrf";
+const SESSION_COOKIE = "torro_tx_csrf";
 
 const insecureDispatcher = new Agent({
   connect: { rejectUnauthorized: false, timeout: PROXY_CONNECT_TIMEOUT_MS },
@@ -77,7 +78,8 @@ export function transmissionAuthHeader(req: NextRequest): string | null {
   const user = req.headers.get("x-transmission-username") ?? "";
   const password = req.headers.get("x-transmission-password") ?? "";
   if (!user && !password) {
-    const fromCookie = parseCookie(req.headers.get("cookie"))["nova_tx_auth"];
+    const cookies = parseCookie(req.headers.get("cookie"));
+    const fromCookie = cookies[TX_AUTH_COOKIE] ?? cookies[LEGACY_TX_AUTH_COOKIE];
     if (fromCookie) return `Basic ${fromCookie}`;
     return null;
   }
@@ -89,7 +91,7 @@ export function authSetCookie(req: NextRequest): string | null {
   const password = req.headers.get("x-transmission-password") ?? "";
   if (!user && !password) return null;
   const token = Buffer.from(`${user}:${password}`).toString("base64");
-  return `nova_tx_auth=${token}; Path=/; HttpOnly; SameSite=Lax`;
+  return `${TX_AUTH_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax`;
 }
 
 function looksLikeJson(text: string): boolean {
