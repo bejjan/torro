@@ -11,7 +11,7 @@ import { XIcon } from "lucide-react"
 export const VIEWPORT_DIALOG_MAX_H =
   "max-h-[calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
 
-const LARGE_DIALOG_FRAME = cn(
+export const LARGE_DIALOG_FRAME = cn(
   "flex w-full min-w-0 max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl",
   VIEWPORT_DIALOG_MAX_H
 )
