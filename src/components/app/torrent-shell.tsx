@@ -785,6 +785,7 @@ export function TorrentShell({
     <div
       role="status"
       aria-live="polite"
+      data-slot="list-summary"
       className="pointer-events-none absolute bottom-4 z-20 flex justify-center"
       // Centered on the visible list: the list runs under the sidebar by its inset.
       style={{ left: "var(--torrent-list-inset, 0px)", right: 0 }}

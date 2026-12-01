@@ -14,18 +14,20 @@ Licensed under [GPL-3.0](./LICENSE).
 
 ## Features
 
-- One layout for all three clients: sidebar filters, searchable table, details pane, and **Add torrent**
+- One layout for all three clients: a sidebar with search, add actions, settings and filters; the torrent table; and a details pane
+- The logo opens the app menu: About, Connection Manager, theme, and sign out
 - Finder-style list selection (click, Shift-click, keyboard) and a double-click inspector dialog
-- Hover card on a torrent's name with the full name and quick actions: pause or resume, recheck, remove
+- Hover card on a torrent row with the full name and quick actions: pause or resume, recheck, remove
+- On wide windows the Name column takes the spare width
 - Row menu for pause / resume / remove / queue / move / recheck
 - Details pane docks at the bottom or the right; columns can be shown, hidden, reordered, and resized
-- Add by `.torrent` file (picker or drag and drop), magnet link, or URL
+- Add by `.torrent` file (picker, or drag and drop anywhere in the window), magnet link, or URL
 - Download-folder fields remember the folders you have used and search them as you type
 - Translucent sidebar: when the list is scrolled sideways, rows show through it, blurred
-- Live session chip with transfer sparkline; tab favicon shows download progress
+- Activity monitor in the sidebar: live rates and a chart with a hover readout; drag its edge taller for totals, connections, free space, and the external IP
+- Tab favicon shows download progress
 - Browser notification when a torrent finishes
 - Keyboard shortcuts: ⌘F / Ctrl+F to search, ⌘D / Ctrl+D to add a torrent, Escape to clear the selection
-- Menu for About, Preferences, Connection Manager, theme, and sign out
 - Connection screen: choose **Deluge**, **Transmission**, or **qBittorrent**, then URL and credentials; the form works with browser password managers
 - Connection Manager for Deluge `deluge-web` hosts (Deluge only)
 - Deluge preferences and plugin surfaces (Label, Scheduler, Extractor, Execute, Notifications, Blocklist, AutoAdd, ltConfig)
@@ -36,7 +38,7 @@ Licensed under [GPL-3.0](./LICENSE).
 
 ## Screenshots
 
-Light-mode desktop views of the current UI, taken in demo mode. To retake them, run `node scripts/capture-readme-screenshots.mjs` while the dev server is up.
+Light-mode desktop views of the current UI, taken in demo mode. To retake them, run `node scripts/capture-readme-screenshots.mjs` while the dev server is up (set `TORRO_URL` if it is not on `http://127.0.0.1:43123`).
 
 ### Sign in
 
@@ -48,10 +50,18 @@ Pick a client, enter its address, and sign in, or start the demo.
 
 ### Hover card
 
-Rest the pointer on a name for the full name and the most-used actions.
+Rest the pointer on a row for the full name and the most-used actions.
 
 <p align="center">
   <img src="docs/screenshots/hover-card.png" alt="torro hover card on a torrent row with pause, recheck and remove buttons" />
+</p>
+
+### Add torrents
+
+Add a file, a magnet link, or a URL from the sidebar, or drop `.torrent` files anywhere. Each queued torrent gets its own download folder, file priorities, and options before it is added.
+
+<p align="center">
+  <img src="docs/screenshots/add-torrent.png" alt="torro add torrents dialog with a queued torrent, its download location and file list" />
 </p>
 
 ### Inspector
@@ -62,12 +72,12 @@ Double-click a row for the centered inspector, with pause or resume and a menu o
   <img src="docs/screenshots/inspector.png" alt="torro torrent inspector dialog" />
 </p>
 
-### Preferences
+### Settings
 
-Deluge, Transmission, and qBittorrent settings in one dialog, opened from the menu.
+Deluge, Transmission, and qBittorrent settings in one dialog, opened from the sidebar.
 
 <p align="center">
-  <img src="docs/screenshots/preferences.png" alt="torro preferences dialog" />
+  <img src="docs/screenshots/settings.png" alt="torro settings dialog" />
 </p>
 
 ## Demo mode
