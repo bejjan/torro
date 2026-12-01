@@ -174,7 +174,7 @@ export function FolderArt() {
         </g>
         <rect x="34" y="76" width="120" height="60" rx="6" className={folderFront} />
         <text x="94" y="111" textAnchor="middle" className="fill-primary" fontSize="10" fontWeight="600">
-          Downloads
+          Torrents
         </text>
       </g>
 
@@ -192,7 +192,7 @@ export function FolderArt() {
         <rect x="214" y="62" width="120" height="22" rx="6" className="fill-muted" />
         <FolderGlyph x={221} y={67.5} size={11} className="stroke-muted-foreground" />
         <text x="238" y="76.5" className="fill-foreground" fontSize="9">
-          Downloads
+          Torrents
         </text>
         <text x="314" y="76.5" textAnchor="end" className="fill-muted-foreground" fontSize="8.5">
           2

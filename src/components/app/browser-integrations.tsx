@@ -33,7 +33,12 @@ const MAGNET_TEXT =
   "Click a magnet link on any site and it opens here, in the Add dialog, ready for you to check and add.";
 const WATCH_TITLE = "Watch a folder for .torrent files";
 const WATCH_TEXT =
-  "Pick a folder such as Downloads. When a .torrent file is saved there, torro shows it in the sidebar with a blue dot, ready to add.";
+  "Pick a folder you save .torrent files to. When a new one lands there, torro shows it in the sidebar with a blue dot, ready to add.";
+/**
+ * Chromium won't hand a page the Downloads folder itself (or the home folder):
+ * "contains system files". A folder inside it is fine.
+ */
+const WATCH_HINT = "Browsers don’t allow the Downloads folder itself. Make a folder inside it, such as Torrents, and pick that.";
 /** What a click on Set up does, since the browser does not tell torro. */
 const MAGNET_ASKED_TEXT =
   "Your browser asks once, in a prompt or a small icon at the right end of the address bar. Allow it there. Some browsers set it up without asking.";
@@ -172,9 +177,12 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
                 </button>
               </StepDone>
             ) : (
-              <Button onClick={() => void watch.chooseFolder()}>
-                <FolderInput /> Choose a folder…
-              </Button>
+              <div className="grid justify-items-start gap-2">
+                <Button onClick={() => void watch.chooseFolder()}>
+                  <FolderInput /> Choose a folder…
+                </Button>
+                <p className="text-xs leading-relaxed text-muted-foreground">{WATCH_HINT}</p>
+              </div>
             )}
           </div>
         </div>
@@ -290,7 +298,7 @@ export function BrowserIntegrationsSettings() {
         <>
           <PrefSwitch
             label="Watch a folder"
-            description="Show new .torrent files from a folder in the sidebar, ready to add."
+            description={`Show new .torrent files from a folder in the sidebar, ready to add. ${WATCH_HINT}`}
             checked={hasFolder && watch.enabled}
             onChange={(on) => {
               if (!on) watch.setEnabled(false);
