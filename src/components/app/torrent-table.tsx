@@ -159,7 +159,7 @@ export function torrentRowHighlightClassName({
     // Hover is one step above the stripe; a selected row goes one step deeper.
     hoverable && !selected && "group-hover:bg-foreground/5 dark:group-hover:bg-white/10",
     // Dark mode tints with white: a translucent blue on near-black reads muddy.
-    selected && "bg-primary/10 group-hover:bg-primary/15 dark:bg-white/16 dark:group-hover:bg-white/21"
+    selected && "bg-primary/10 group-hover:bg-primary/15 dark:bg-white/13 dark:group-hover:bg-white/17"
   );
 }
 
