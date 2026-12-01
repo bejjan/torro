@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { File as FileIcon, FolderInput, Pencil, X } from "lucide-react";
+import { File as FileIcon, Folder, FolderInput, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { SIDEBAR_NAV_ITEM_CLASS, SidebarNavItemContent } from "@/components/app/sidebar-nav-item";
 import { Button } from "@/components/ui/button";
@@ -483,13 +483,15 @@ function WatchFolderList({
   const files = watch.newFiles;
   const [now] = useState(() => Date.now());
   const name = watch.folderName ?? "the folder";
+  /** The title shows the name path-style, /Dia/; the browser gives torro only the folder's own name. */
+  const folderPath = watch.folderName ? `/${watch.folderName}/` : "the folder";
   return (
     <>
       {/* The folder's icon and name; hovering the title shows a pencil to choose another folder. */}
       <div className="group/title flex min-w-0 items-center gap-2 border-b py-2 pr-2 pl-3" data-slot="watch-folder-title">
-        <FolderInput className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <PopoverTitle className="min-w-0 truncate text-sm font-medium">
-          {files.length ? `New in ${name}` : name}
+          {files.length ? `New in ${folderPath}` : folderPath}
         </PopoverTitle>
         <Button
           size="icon-xs"
