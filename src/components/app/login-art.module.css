@@ -5,6 +5,8 @@
 
 .root {
   --art-brand: #ff0020;
+  /* The highlight that sweeps across the finished T. */
+  --art-shine: #ff8595;
   --art-bg: oklch(0.972 0.004 20);
   --art-ink: oklch(0.2 0.01 20);
   position: absolute;
@@ -18,6 +20,7 @@
 
 :global(.dark) .root {
   --art-bg: oklch(0.175 0.006 20);
+  --art-shine: #ffb3bd;
   --art-ink: oklch(0.96 0.005 20);
   background:
     radial-gradient(120% 80% at 50% 45%, oklch(0.24 0.02 20 / 0.9), transparent 70%),
@@ -43,33 +46,20 @@
   opacity: 0.06;
 }
 
-/* Pieces of the T: each lands, holds, then is cleared for another round. */
+/* The T's slots before their piece has arrived. */
+.slot {
+  fill: var(--art-brand);
+  opacity: 0.14;
+}
+
+/*
+ * Pieces of the T. Without script, or under reduced motion, they stay put and
+ * the T is complete; LoginArt animates them with the Web Animations API.
+ */
 .piece {
   fill: var(--art-brand);
   transform-box: fill-box;
   transform-origin: center;
-  animation: piece 9s ease-in-out infinite both;
-}
-
-@keyframes piece {
-  0%,
-  4% {
-    opacity: 0.12;
-    transform: scale(0.6);
-  }
-  9% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  80% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  88%,
-  100% {
-    opacity: 0.12;
-    transform: scale(0.6);
-  }
 }
 
 /* A few empty slots flicker, like peers offering pieces of other files. */
@@ -86,9 +76,5 @@
 @media (prefers-reduced-motion: reduce) {
   .root * {
     animation: none !important;
-  }
-
-  .piece {
-    opacity: 1;
   }
 }

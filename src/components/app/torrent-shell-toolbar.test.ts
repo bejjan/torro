@@ -304,6 +304,10 @@ assert.match(login, /<main[\s\S]*<\/main>\s*<aside className="relative hidden[^"
 assert.match(login, /<LoginArt \/>/);
 assert.match(loginArt, /aria-hidden="true"/);
 assert.match(loginArtCss, /prefers-reduced-motion: reduce[\s\S]*animation: none/);
+// The pieces animate from script: skip that under reduced motion and stop on unmount.
+assert.match(loginArt, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
+assert.match(loginArt, /if \(reduce\.matches \|\| !root\) return;/);
+assert.match(loginArt, /animation\.cancel\(\)/);
 assert.match(loginArtCss, /:global\(\.dark\) \.root/);
 assert.match(login, /aria-label=\{label\}/);
 assert.match(login, /label="Client"/);
