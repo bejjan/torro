@@ -41,7 +41,7 @@ const WATCH_TEXT =
 const WATCH_HINT = "Browsers don’t allow the Downloads folder itself. Make a folder inside it, such as Torrents, and pick that.";
 /** What a click on Set up does, since the browser does not tell torro. */
 const MAGNET_ASKED_TEXT =
-  "Your browser asks once, in a prompt or a small icon at the right end of the address bar. Allow it there. Some browsers set it up without asking.";
+  "Your browser asks once, in a small prompt at the edge of the address bar that folds away after a few seconds. Allow it there. If nothing shows, reset this site’s permissions from the address bar and try again.";
 
 function useMagnetSupported() {
   const [supported] = useState(() => supportsMagnetHandler(browserEnv()));
