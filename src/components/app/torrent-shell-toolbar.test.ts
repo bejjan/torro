@@ -311,7 +311,7 @@ assert.match(loginArt, /<canvas ref=\{grid\}/);
 assert.match(loginArt, /cancelAnimationFrame\(frame\);\s*sizeObserver\.disconnect\(\);/);
 assert.match(loginArt, /width === 0 \|\| height === 0/);
 // The slideshow: torro, then each client.
-assert.match(loginArt, /"\/logo\.svg", "\/clients\/deluge\.png", "\/clients\/transmission\.png", "\/clients\/qbittorrent\.png"/);
+assert.match(loginArt, /"\/logo\.svg",\s*"\/clients\/deluge\.png",\s*TRANSMISSION,\s*"\/clients\/qbittorrent\.png",/);
 assert.match(loginArtCss, /:global\(\.dark\) \.root/);
 assert.match(login, /aria-label=\{label\}/);
 assert.match(login, /label="Client"/);

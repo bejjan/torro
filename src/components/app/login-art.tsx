@@ -25,8 +25,55 @@ import styles from "./login-art.module.css";
  */
 const HONOR_REDUCED_MOTION = false;
 
-/** The slides, in order. Each image is sampled down to one shade of red per cell. */
-const SLIDES = ["/logo.svg", "/clients/deluge.png", "/clients/transmission.png", "/clients/qbittorrent.png"];
+/** How dark each character of a hand-drawn slide is, from empty to solid red. */
+const SHADE_SCALE = " .-:=+*%#";
+
+/**
+ * Transmission's icon is photographic (chrome frame, glossy handle, shaded
+ * arrow), so sampling it gives mush. This is a simplified version drawn on the
+ * grid instead: the frame, the handle split by its strap, and the arrow.
+ */
+const TRANSMISSION = [
+  ".*#########      #########*.",
+  "*##########      ##########*",
+  "###########      ###########",
+  "*##########      ##########*",
+  ".*#########      #########*.",
+  " -##=                  =##- ",
+  " *#=                    =#* ",
+  " ##          ++          ## ",
+  " ##        .*##*.        ## ",
+  " ##       -%####%-       ## ",
+  " ##      :########:      ## ",
+  " ##         ####         ## ",
+  " ##         ####         ## ",
+  " ##         ####         ## ",
+  " ##         ####         ## ",
+  " ##         ####         ## ",
+  " ##         ####         ## ",
+  " ##         ####         ## ",
+  " ##     =##########=     ## ",
+  " ##      =########=      ## ",
+  " ##       =######=       ## ",
+  " ##        =####=        ## ",
+  " ##         =##=         ## ",
+  " ##          ==          ## ",
+  " *#=                    =#* ",
+  " -##=                  =##- ",
+  "  =######################=  ",
+  "   -*##################*-   ",
+] as const;
+
+/**
+ * The slides, in order: an image path is sampled down to one shade of red per
+ * cell; a list of rows is a slide drawn on the grid with SHADE_SCALE.
+ */
+const SLIDES: readonly (string | readonly string[])[] = [
+  "/logo.svg",
+  "/clients/deluge.png",
+  TRANSMISSION,
+  "/clients/qbittorrent.png",
+];
 
 /*
  * Art units: the origin is the centre of the logo, and the area VIEW_W by
@@ -53,6 +100,20 @@ const BRAND = "#ff0020";
 const SHADES = 8;
 /** One red opacity (0 to 1, in 1/SHADES steps) per logo cell, row by row. */
 type Slide = number[];
+
+/** A slide drawn on the grid, centred if smaller than the logo square. */
+function fromRows(rows: readonly string[]): Slide {
+  const slide: Slide = new Array(LOGO_CELLS * LOGO_CELLS).fill(0);
+  const top = Math.floor((LOGO_CELLS - rows.length) / 2);
+  rows.forEach((line, r) => {
+    const left = Math.floor((LOGO_CELLS - line.length) / 2);
+    [...line].forEach((ch, c) => {
+      const shade = Math.max(0, SHADE_SCALE.indexOf(ch)) / (SHADE_SCALE.length - 1);
+      slide[(top + r) * LOGO_CELLS + left + c] = Math.round(shade * SHADES) / SHADES;
+    });
+  });
+  return slide;
+}
 
 /** Small integer hash, for per-cell randomness that differs per transition. */
 function hash(a: number, b: number) {
@@ -352,9 +413,13 @@ function useSlideshow(
     reduce.addEventListener("change", start);
 
     // The slideshow starts once its images are in; one that fails is left out.
-    void Promise.allSettled(SLIDES.map(loadImage)).then((results) => {
+    void Promise.allSettled(
+      SLIDES.map((source) =>
+        typeof source === "string" ? loadImage(source).then(sample) : Promise.resolve(fromRows(source))
+      )
+    ).then((results) => {
       if (disposed) return;
-      slides = results.flatMap((r) => (r.status === "fulfilled" ? [sample(r.value)] : []));
+      slides = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       started = 0;
       start();
     });
