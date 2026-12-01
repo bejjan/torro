@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  */
 export function DialogTitleBar({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <DialogHeader className={cn("shrink-0 border-b p-3 sm:p-4", className)}>
+    <DialogHeader className={cn("shrink-0 border-b px-3 py-4 sm:px-4", className)}>
       <DialogTitle>{children}</DialogTitle>
     </DialogHeader>
   );

@@ -7,6 +7,7 @@ import { FileKindIcon, FolderTreeIcon } from "@/components/app/file-tree-icons";
 import { NotifyTestButton } from "@/components/app/notify-test-button";
 import { FilePrioritySelect } from "@/components/app/file-priority-select";
 import { LocationInput } from "@/components/app/location-input";
+import { UnitInput } from "@/components/app/unit-input";
 import { PREF_DIALOG_SPLIT_CLASS } from "@/components/app/pref-ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -1354,11 +1355,13 @@ function PropertiesPane({
               <Label htmlFor="add-max-down" className="text-sm font-normal leading-snug">
                 Max download
               </Label>
-              <Input
+              <UnitInput
                 id="add-max-down"
+                unit="KiB/s"
                 value={maxDown.mixed ? "" : maxDown.value}
                 placeholder={maxDown.mixed ? "Multiple values" : undefined}
                 aria-describedby="add-speed-hint"
+                inputMode="decimal"
                 onChange={(event) => onOptions({ max_download_speed: event.target.value })}
               />
             </div>
@@ -1366,16 +1369,18 @@ function PropertiesPane({
               <Label htmlFor="add-max-up" className="text-sm font-normal leading-snug">
                 Max upload
               </Label>
-              <Input
+              <UnitInput
                 id="add-max-up"
+                unit="KiB/s"
                 value={maxUp.mixed ? "" : maxUp.value}
                 placeholder={maxUp.mixed ? "Multiple values" : undefined}
                 aria-describedby="add-speed-hint"
+                inputMode="decimal"
                 onChange={(event) => onOptions({ max_upload_speed: event.target.value })}
               />
             </div>
             <p id="add-speed-hint" className="text-[11px] leading-snug text-muted-foreground">
-              KiB/s, −1 unlimited
+              −1 for unlimited
             </p>
           </div>
         </div>

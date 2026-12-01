@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { rpc } from "@/lib/deluge/client";
+import { cn } from "@/lib/utils";
 import type { HostInfo, HostStatus } from "@/lib/deluge/types";
 
 const HOST_SKELETON_ROWS = 3;
@@ -231,12 +232,26 @@ export function ConnectionManager({
     }
   }
 
+  /**
+   * In the dialog the table runs edge to edge under the title bar, its outer
+   * columns lined up with the title, rather than a bordered box inside the
+   * dialog's box. The full-page card keeps the bordered table.
+   */
+  const flush = onClose != null;
   const hostTable = (
-    <div className="flex flex-col gap-4">
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <div className="overflow-x-auto rounded-lg border" aria-busy={!loaded}>
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
+    <div className={cn("flex flex-col", flush ? "gap-0" : "gap-4")}>
+      {error ? (
+        <p className={cn("text-sm text-destructive", flush && "px-3 pt-3 sm:px-4")}>{error}</p>
+      ) : null}
+      <div className={cn("overflow-x-auto", !flush && "rounded-lg border")} aria-busy={!loaded}>
+        <table
+          className={cn(
+            "w-full text-sm",
+            flush &&
+              "[&_:is(th,td):first-child]:pl-3 sm:[&_:is(th,td):first-child]:pl-4 [&_:is(th,td):last-child]:pr-3 sm:[&_:is(th,td):last-child]:pr-4"
+          )}
+        >
+          <thead className={cn("text-left text-muted-foreground", !flush && "bg-muted/50")}>
             <tr>
               <th className="px-3 py-2 font-medium">Host</th>
               <th className="hidden px-3 py-2 font-medium sm:table-cell">Status</th>
@@ -390,7 +405,7 @@ export function ConnectionManager({
     return (
       <>
         <DialogTitleBar>Connection Manager</DialogTitleBar>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">{hostTable}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{hostTable}</div>
         <DialogActionBar className="flex-row justify-between sm:justify-between">
           {addHostButton}
           <Button variant="outline" onClick={onClose}>

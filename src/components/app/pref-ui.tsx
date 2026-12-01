@@ -2,6 +2,7 @@
 
 import type { HTMLInputTypeAttribute, ReactNode } from "react";
 import { Input } from "@/components/ui/input";
+import { UnitInput } from "@/components/app/unit-input";
 import { Switch } from "@/components/ui/switch";
 import { asNumber } from "@/lib/deluge/pref-config";
 import { cn } from "@/lib/utils";
@@ -182,16 +183,15 @@ export function PrefNum({
 }) {
   return (
     <PrefRow label={label} description={description} disabled={disabled}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Input
-          type="number"
-          className="w-full max-w-28"
-          disabled={disabled}
-          value={Number.isFinite(value) ? String(value) : ""}
-          onChange={(e) => onChange(asNumber(e.target.value, value))}
-        />
-        {suffix ? <span className="text-xs text-muted-foreground">{suffix}</span> : null}
-      </div>
+      <UnitInput
+        type="number"
+        unit={suffix}
+        // One width for every number field, unit or not, so the column lines up.
+        className="w-full max-w-36"
+        disabled={disabled}
+        value={Number.isFinite(value) ? String(value) : ""}
+        onChange={(e) => onChange(asNumber(e.target.value, value))}
+      />
     </PrefRow>
   );
 }
