@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { File as FileIcon, Folder, FolderInput, Pencil, X } from "lucide-react";
+import { File as FileIcon, Folder, FolderInput, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { SIDEBAR_NAV_ITEM_CLASS, SidebarNavItemContent } from "@/components/app/sidebar-nav-item";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import {
   WatchFolderScanner,
   formatFileAge,
   parseSeenIndex,
+  seenFilesToShow,
   serializeSeenIndex,
   type WatchedFile,
 } from "@/lib/watch-folder/scan";
@@ -63,6 +64,8 @@ export type WatchFolderApi = {
   folderName: string | null;
   enabled: boolean;
   newFiles: readonly WatchedFile<File>[];
+  /** Every .torrent file in the folder, new and seen, newest first. */
+  allFiles: readonly WatchedFile<File>[];
   error: string | null;
   /** Open the folder picker. Resolves false when the user cancels. Call from a click. */
   chooseFolder: () => Promise<boolean>;
@@ -73,7 +76,7 @@ export type WatchFolderApi = {
   setEnabled: (enabled: boolean) => void;
   dismiss: (keys: readonly string[]) => void;
   markAllSeen: () => void;
-  /** Read new files and mark them seen, for the Add dialog. */
+  /** Read files from the folder and mark them seen, for the Add dialog. */
   takeFiles: (keys: readonly string[]) => Promise<File[]>;
 };
 
@@ -92,6 +95,7 @@ const UNSUPPORTED: WatchFolderApi = {
   folderName: null,
   enabled: false,
   newFiles: [],
+  allFiles: [],
   error: null,
   chooseFolder: async () => false,
   resume: async () => {},
@@ -138,6 +142,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
   const [permission, setPermission] = useState<PermissionState | null>(null);
   const [enabled, setEnabledState] = useState(() => readWatchFolderEnabled());
   const [newFiles, setNewFiles] = useState<readonly WatchedFile<File>[]>([]);
+  const [allFiles, setAllFiles] = useState<readonly WatchedFile<File>[]>([]);
   const [error, setError] = useState<string | null>(null);
   const scannerRef = useRef<WatchFolderScanner<File> | null>(null);
 
@@ -164,7 +169,10 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
     const scanner = new WatchFolderScanner<File>(
       handle,
       seenStore,
-      (fresh) => setNewFiles(fresh),
+      (fresh, all) => {
+        setNewFiles(fresh);
+        setAllFiles(all);
+      },
       (scanError) => {
         const name = errorName(scanError);
         if (name === "NotAllowedError" || name === "SecurityError") {
@@ -180,6 +188,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
     );
     scannerRef.current = scanner;
     setNewFiles(scanner.newFiles);
+    setAllFiles(scanner.allFiles);
     setError(null);
 
     const visible = () => document.visibilityState === "visible";
@@ -238,6 +247,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
     writeWatchFolderEnabled(true);
     setEnabledState(true);
     setNewFiles([]);
+    setAllFiles([]);
     setError(null);
     setPermission("granted");
     setHandle(picked);
@@ -282,13 +292,17 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
     setHandle(null);
     setPermission(null);
     setNewFiles([]);
+    setAllFiles([]);
     setError(null);
   }, []);
 
   const setEnabled = useCallback((next: boolean) => {
     writeWatchFolderEnabled(next);
     setEnabledState(next);
-    if (!next) setNewFiles([]);
+    if (!next) {
+      setNewFiles([]);
+      setAllFiles([]);
+    }
   }, []);
 
   const dismiss = useCallback((keys: readonly string[]) => scannerRef.current?.dismiss(keys), []);
@@ -297,7 +311,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
   const takeFiles = useCallback(
     async (keys: readonly string[]) => {
       const wanted = new Set(keys);
-      const picked = newFiles.filter((file) => wanted.has(file.key));
+      const picked = allFiles.filter((file) => wanted.has(file.key));
       const files: File[] = [];
       for (const entry of picked) {
         try {
@@ -309,7 +323,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
       scannerRef.current?.dismiss(picked.map((file) => file.key));
       return files;
     },
-    [newFiles]
+    [allFiles]
   );
 
   const status: WatchFolderStatus = !supported
@@ -335,6 +349,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
             folderName: handle?.name ?? null,
             enabled,
             newFiles: status === "watching" ? newFiles : [],
+            allFiles: status === "watching" ? allFiles : [],
             error,
             chooseFolder,
             resume,
@@ -351,6 +366,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
       handle,
       enabled,
       newFiles,
+      allFiles,
       error,
       chooseFolder,
       resume,
@@ -386,6 +402,8 @@ export function WatchFolderButton({
 }) {
   const watch = useWatchFolder();
   const [open, setOpen] = useState(false);
+  // Opening focuses the foldout itself, not its first button (the title's hover-only pencil).
+  const popupRef = useRef<HTMLDivElement>(null);
   const toolbar = variant === "toolbar";
 
   if (watch.status === "needs-permission") {
@@ -459,6 +477,8 @@ export function WatchFolderButton({
         sideOffset={toolbar ? 4 : 8}
         alignOffset={toolbar ? undefined : -4}
         className="w-80 gap-0 overflow-hidden p-0"
+        ref={popupRef}
+        initialFocus={popupRef}
       >
         <WatchFolderList
           onAdd={async (keys) => {
@@ -481,19 +501,18 @@ function WatchFolderList({
   onClose: () => void;
 }) {
   const watch = useWatchFolder();
-  const files = watch.newFiles;
+  const fresh = watch.newFiles;
+  const seen = seenFilesToShow(watch.allFiles, fresh);
   const [now] = useState(() => Date.now());
-  const name = watch.folderName ?? "the folder";
   /** The title shows the name path-style, /Dia/; the browser gives torro only the folder's own name. */
   const folderPath = watch.folderName ? `/${watch.folderName}/` : "the folder";
+  const empty = !fresh.length && !seen.shown.length;
   return (
     <>
       {/* The folder's icon and name; hovering the title shows a pencil to choose another folder. */}
       <div className="group/title flex min-w-0 items-center gap-2 border-b py-2 pr-2 pl-3" data-slot="watch-folder-title">
         <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <PopoverTitle className="min-w-0 truncate text-sm font-medium">
-          {files.length ? `New in ${folderPath}` : folderPath}
-        </PopoverTitle>
+        <PopoverTitle className="min-w-0 truncate text-sm font-medium">{folderPath}</PopoverTitle>
         <Button
           size="icon-xs"
           variant="ghost"
@@ -511,44 +530,44 @@ function WatchFolderList({
       </div>
       {watch.error ? (
         <p className="px-3 py-4 text-sm text-muted-foreground">{watch.error}</p>
-      ) : files.length ? (
-        <ul className="max-h-72 overflow-y-auto py-1" aria-label="New torrent files">
-          {files.map((file) => (
-            <li key={file.key} className="group flex min-w-0 items-center gap-2 px-2 py-1">
-              <FileIcon className="ml-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm" title={file.name}>
-                  {file.name.replace(/\.torrent$/i, "")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {formatBytes(file.size)} · {formatFileAge(file.lastModified, now)}
-                </p>
-              </div>
-              <Button size="xs" variant="outline" onClick={() => onAdd([file.key])}>
-                Add…
-              </Button>
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                className="text-muted-foreground hover:text-foreground"
-                aria-label={`Dismiss ${file.name}`}
-                title="Dismiss"
-                onClick={() => watch.dismiss([file.key])}
-              >
-                <X />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
+      ) : empty ? (
         <div className="grid gap-1 px-3 py-4 text-sm">
-          <p>No new .torrent files</p>
+          <p>No .torrent files yet</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            New files saved to {name} show here while torro is open.
+            Files saved to {folderPath} show here while torro is open.
           </p>
         </div>
+      ) : (
+        // New files first, each with a blue dot; then the newest of those already seen.
+        <div className="max-h-80 overflow-y-auto pb-1" data-slot="watch-folder-files">
+          {fresh.length ? (
+            <FileGroup label="New">
+              {fresh.map((file) => (
+                <FileRow
+                  key={file.key}
+                  file={file}
+                  isNew
+                  now={now}
+                  onAdd={() => onAdd([file.key])}
+                />
+              ))}
+            </FileGroup>
+          ) : null}
+          {seen.shown.length ? (
+            <FileGroup label="Seen">
+              {seen.shown.map((file) => (
+                <FileRow key={file.key} file={file} now={now} onAdd={() => onAdd([file.key])} />
+              ))}
+            </FileGroup>
+          ) : null}
+          {seen.hidden ? (
+            <p className="px-3 pt-1 text-xs text-muted-foreground">
+              + {seen.hidden} older {seen.hidden === 1 ? "file" : "files"}
+            </p>
+          ) : null}
+        </div>
       )}
-      {files.length || watch.error ? (
+      {fresh.length || watch.error ? (
         <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
           {watch.error ? (
             <Button
@@ -566,9 +585,9 @@ function WatchFolderList({
               <Button size="sm" variant="ghost" onClick={() => watch.markAllSeen()}>
                 Mark all as seen
               </Button>
-              {files.length > 1 ? (
-                <Button size="sm" onClick={() => onAdd(files.map((file) => file.key))}>
-                  Add all…
+              {fresh.length > 1 ? (
+                <Button size="sm" onClick={() => onAdd(fresh.map((file) => file.key))}>
+                  Add all new…
                 </Button>
               ) : null}
             </>
@@ -576,5 +595,54 @@ function WatchFolderList({
         </div>
       ) : null}
     </>
+  );
+}
+
+function FileGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={`${label} torrent files`}>
+      <h3 className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">{label}</h3>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+/** A .torrent file in the foldout; a new one has a blue dot on its icon. */
+function FileRow({
+  file,
+  isNew,
+  now,
+  onAdd,
+}: {
+  file: WatchedFile<File>;
+  isNew?: boolean;
+  now: number;
+  onAdd: () => void;
+}) {
+  return (
+    <li className="flex min-w-0 items-center gap-2.5 py-1 pr-3 pl-2" data-new={isNew ? "" : undefined}>
+      <span className="relative ml-1 shrink-0">
+        <FileIcon className="size-4 text-muted-foreground" aria-hidden />
+        {isNew ? (
+          <span
+            aria-hidden
+            data-slot="watch-folder-dot"
+            className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary ring-2 ring-popover"
+          />
+        ) : null}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={cn("truncate text-sm", isNew && "font-medium")} title={file.name}>
+          {file.name.replace(/\.torrent$/i, "")}
+          {isNew ? <span className="sr-only"> (new)</span> : null}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {formatBytes(file.size)} · {formatFileAge(file.lastModified, now)}
+        </p>
+      </div>
+      <Button size="xs" variant="outline" onClick={onAdd}>
+        Add…
+      </Button>
+    </li>
   );
 }

@@ -119,12 +119,14 @@ export function serializeSeenIndex(index: SeenIndex): string {
 }
 
 /**
- * One watched folder: scans it, keeps the seen index, and reports the new files.
+ * One watched folder: scans it, keeps the seen index, and reports its files:
+ * the new ones, and all of them (new and already seen), newest first.
  * Scans never overlap; a scan asked for while one runs happens right after it.
  */
 export class WatchFolderScanner<F extends FileLike = FileLike> {
   private index: SeenIndex;
   private fresh: WatchedFile<F>[] = [];
+  private files: WatchedFile<F>[] = [];
   private running: Promise<boolean> | null = null;
   private again = false;
   private disposed = false;
@@ -132,7 +134,7 @@ export class WatchFolderScanner<F extends FileLike = FileLike> {
   constructor(
     private readonly dir: DirectoryHandleLike<F>,
     private readonly store: { load(): SeenIndex; save(index: SeenIndex): void },
-    private readonly onChange: (fresh: WatchedFile<F>[]) => void,
+    private readonly onChange: (fresh: WatchedFile<F>[], all: WatchedFile<F>[]) => void,
     private readonly onError: (error: unknown) => void = () => {}
   ) {
     this.index = store.load();
@@ -140,6 +142,11 @@ export class WatchFolderScanner<F extends FileLike = FileLike> {
 
   get newFiles(): readonly WatchedFile<F>[] {
     return this.fresh;
+  }
+
+  /** Every .torrent file in the folder, new and seen. */
+  get allFiles(): readonly WatchedFile<F>[] {
+    return this.files;
   }
 
   /** Resolves true when the folder was read, false when it failed (reported through `onError`). */
@@ -170,7 +177,7 @@ export class WatchFolderScanner<F extends FileLike = FileLike> {
     if (this.disposed) return false;
     // Seen keys may have been added while the scan ran (dismissed, added).
     const { index, fresh } = reconcileScan(this.index, files);
-    this.commit(index, fresh);
+    this.commit(index, fresh, files);
     return true;
   }
 
@@ -180,7 +187,8 @@ export class WatchFolderScanner<F extends FileLike = FileLike> {
     const drop = new Set(keys);
     this.commit(
       markSeen(this.index, keys),
-      this.fresh.filter((file) => !drop.has(file.key))
+      this.fresh.filter((file) => !drop.has(file.key)),
+      this.files
     );
   }
 
@@ -192,15 +200,17 @@ export class WatchFolderScanner<F extends FileLike = FileLike> {
     this.disposed = true;
   }
 
-  private commit(index: SeenIndex, fresh: WatchedFile<F>[]) {
+  private commit(index: SeenIndex, fresh: WatchedFile<F>[], files: WatchedFile<F>[]) {
     const changedIndex =
       index.initialized !== this.index.initialized || !sameKeys(index.keys, this.index.keys);
     this.index = index;
     if (changedIndex) this.store.save(index);
-    if (!sameKeys(fresh.map((f) => f.key), this.fresh.map((f) => f.key))) {
-      this.fresh = fresh;
-      this.onChange(fresh);
-    }
+    const keysOf = (list: readonly WatchedFile<F>[]) => list.map((file) => file.key);
+    const changedFresh = !sameKeys(keysOf(fresh), keysOf(this.fresh));
+    const changedFiles = !sameKeys(keysOf(files), keysOf(this.files));
+    this.fresh = fresh;
+    this.files = files;
+    if (changedFresh || changedFiles) this.onChange(fresh, files);
   }
 }
 
@@ -217,4 +227,21 @@ export function formatFileAge(lastModified: number, now: number): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   return new Date(lastModified).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** How many already-seen files the foldout lists, newest first. */
+export const SEEN_FILES_SHOWN = 10;
+
+/**
+ * The folder's files that are not new, newest first, cut to the newest `max`;
+ * `hidden` counts the older ones left out.
+ */
+export function seenFilesToShow<F extends FileLike>(
+  all: readonly WatchedFile<F>[],
+  fresh: readonly WatchedFile<F>[],
+  max = SEEN_FILES_SHOWN
+): { shown: WatchedFile<F>[]; hidden: number } {
+  const freshKeys = new Set(fresh.map((file) => file.key));
+  const seen = all.filter((file) => !freshKeys.has(file.key));
+  return { shown: seen.slice(0, max), hidden: Math.max(0, seen.length - max) };
 }

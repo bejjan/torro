@@ -3,6 +3,7 @@ import {
   EMPTY_SEEN_INDEX,
   WatchFolderScanner,
   formatFileAge,
+  seenFilesToShow,
   isTorrentFileName,
   markSeen,
   parseSeenIndex,
@@ -78,6 +79,25 @@ assert.equal(formatFileAge(1_000_000, 1_000_000 + 20_000), "just now");
 assert.equal(formatFileAge(1_000_000, 1_000_000 + 5 * 60_000), "5 min ago");
 assert.equal(formatFileAge(1_000_000, 1_000_000 + 3 * 3_600_000), "3 h ago");
 assert.equal(formatFileAge(2_000_000, 1_000_000), "just now", "clock skew reads as just now");
+
+// The seen list: files that are not new, newest first, capped, with a count of the rest.
+{
+  const file = (name: string, lastModified: number) => ({
+    key: name,
+    name,
+    size: 1,
+    lastModified,
+    handle: { kind: "file" as const, name, getFile: async () => ({ name, size: 1, lastModified }) },
+  });
+  const all = Array.from({ length: 14 }, (_, i) => file(`f${i}.torrent`, 100 - i));
+  const fresh = [all[0]!, all[3]!];
+  const { shown, hidden } = seenFilesToShow(all, fresh, 10);
+  assert.equal(shown.length, 10);
+  assert.ok(!shown.some((f) => f.name === "f0.torrent" || f.name === "f3.torrent"), "new files are not in the seen list");
+  assert.deepEqual(shown.slice(0, 3).map((f) => f.name), ["f1.torrent", "f2.torrent", "f4.torrent"]);
+  assert.equal(hidden, 2);
+  assert.deepEqual(seenFilesToShow(all.slice(0, 3), [], 10), { shown: all.slice(0, 3), hidden: 0 });
+}
 
 async function main() {
   // Scanning: top level only, .torrent only, newest first, vanished files skipped.
@@ -165,13 +185,17 @@ async function main() {
       reports.push(fresh.map((file) => file.name))
     );
     await scanner.scan();
-    assert.deepEqual(reports, [], "first scan reports nothing new");
+    // The first scan reports the folder's files, none of them new.
+    assert.deepEqual(reports, [[]], "first scan reports nothing new");
+    assert.deepEqual(scanner.allFiles.map((file) => file.name), ["already.torrent"]);
     assert.equal(parseSeenIndex(stored).initialized, true);
 
     dir.put("one.torrent", 1, 10);
     dir.put("two.torrent", 1, 20);
     await scanner.scan();
     assert.deepEqual(reports.at(-1), ["two.torrent", "one.torrent"]);
+    // All files, new and seen, newest first.
+    assert.deepEqual(scanner.allFiles.map((file) => file.name), ["two.torrent", "one.torrent", "already.torrent"]);
 
     // An unchanged folder does not report again.
     const count = reports.length;
@@ -185,6 +209,7 @@ async function main() {
 
     scanner.markAllSeen();
     assert.deepEqual(reports.at(-1), []);
+    assert.equal(scanner.allFiles.length, 3, "seen files stay in the folder's list");
 
     // A new scanner over the same store remembers what was seen.
     const again = new WatchFolderScanner(dir.handle, store, () => {});
