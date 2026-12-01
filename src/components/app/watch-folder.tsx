@@ -224,10 +224,12 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
       if (errorName(pickError) !== "AbortError") toast.error("Could not open that folder");
       return false;
     }
-    // A new folder starts over: what is in it now is not new.
+    // A new folder starts over: what is in it now is not new. The same folder
+    // picked again (to allow reading it) keeps what was already seen.
+    const same = handle ? await picked.isSameEntry?.(handle).catch(() => false) : false;
     scannerRef.current?.dispose();
     scannerRef.current = null;
-    writeLocalStorage(WATCH_FOLDER_SEEN_KEY, serializeSeenIndex(EMPTY_SEEN_INDEX));
+    if (!same) writeLocalStorage(WATCH_FOLDER_SEEN_KEY, serializeSeenIndex(EMPTY_SEEN_INDEX));
     if (!(await saveWatchFolderHandle(picked))) {
       toast.message("torro will watch this folder until the tab is closed", {
         description: "This browser would not let torro remember it.",
@@ -241,18 +243,36 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
     setHandle(picked);
     setLoaded(true);
     return true;
-  }, []);
+  }, [handle]);
 
+  /**
+   * Ask the browser to let torro read the folder again. Whatever it answers,
+   * say so: when it refuses (or the request fails), choosing the folder again
+   * in the picker allows it, so the message offers that.
+   */
   const resume = useCallback(async () => {
     if (!handle) return;
+    let state: PermissionState | null = null;
+    let failure: unknown = null;
     try {
-      const state = (await handle.requestPermission?.({ mode: "read" })) ?? "granted";
-      setPermission(state);
-      if (state !== "granted") toast.message(`torro still can’t read “${handle.name}”`);
-    } catch {
-      setPermission(await readPermission(handle));
+      state = (await handle.requestPermission?.({ mode: "read" })) ?? "granted";
+    } catch (requestError) {
+      failure = requestError;
     }
-  }, [handle]);
+    if (state === "granted") {
+      setPermission("granted");
+      return;
+    }
+    if (failure) console.warn("torro: could not ask to read the watched folder", failure);
+    setPermission(await readPermission(handle));
+    toast.message(`torro can’t read “${handle.name}” yet`, {
+      description:
+        state === "denied"
+          ? "The browser didn’t allow it. Choose the folder again to allow it."
+          : "The browser didn’t ask. Choose the folder again to allow it.",
+      action: { label: "Choose folder…", onClick: () => void chooseFolder() },
+    });
+  }, [handle, chooseFolder]);
 
   const forget = useCallback(async () => {
     scannerRef.current?.dispose();

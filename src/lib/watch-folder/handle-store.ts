@@ -12,6 +12,7 @@ export type WatchDirectoryHandle = DirectoryHandleLike<File> & {
   kind: "directory";
   queryPermission?(descriptor: { mode: "read" }): Promise<PermissionState>;
   requestPermission?(descriptor: { mode: "read" }): Promise<PermissionState>;
+  isSameEntry?(other: unknown): Promise<boolean>;
 };
 
 const DB_NAME = "torro";
