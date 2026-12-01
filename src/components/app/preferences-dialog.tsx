@@ -6,14 +6,8 @@ import { IntSelect, StringSelect } from "@/components/app/int-select";
 import { LabelPrefPage, LtConfigPage, PluginStubPage } from "@/components/app/plugin-pref-pages";
 import { ProxyTypeSelect } from "@/components/app/proxy-type-select";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  LARGE_DIALOG_CLASS,
-} from "@/components/ui/dialog";
+import { DialogActionBar, DialogTitleBar } from "@/components/app/dialog-bars";
+import { Dialog, DialogContent, LARGE_DIALOG_CLASS } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
@@ -215,9 +209,7 @@ export function PreferencesDialog({
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className={LARGE_DIALOG_CLASS}>
-          <DialogHeader className="shrink-0 border-b p-3 sm:p-4">
-            <DialogTitle>Preferences</DialogTitle>
-          </DialogHeader>
+          <DialogTitleBar>Preferences</DialogTitleBar>
           <TransmissionPreferences
             open={open}
             onOpenChange={onOpenChange}
@@ -232,9 +224,7 @@ export function PreferencesDialog({
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className={LARGE_DIALOG_CLASS}>
-          <DialogHeader className="shrink-0 border-b p-3 sm:p-4">
-            <DialogTitle>Preferences</DialogTitle>
-          </DialogHeader>
+          <DialogTitleBar>Preferences</DialogTitleBar>
           <QBittorrentPreferences
             open={open}
             onOpenChange={onOpenChange}
@@ -248,9 +238,7 @@ export function PreferencesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={LARGE_DIALOG_CLASS}>
-        <DialogHeader className="shrink-0 border-b p-3 sm:p-4">
-          <DialogTitle>Preferences</DialogTitle>
-        </DialogHeader>
+        <DialogTitleBar>Preferences</DialogTitleBar>
         <div className={PREF_DIALOG_SPLIT_CLASS}>
           <nav className={PREF_DIALOG_NAV_CLASS}>
             {CORE_NAV_GROUPS.map((group) => (
@@ -332,12 +320,12 @@ export function PreferencesDialog({
             </div>
           </ScrollArea>
         </div>
-        <DialogFooter className="m-0 shrink-0 rounded-none p-3 sm:p-4">
+        <DialogActionBar>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>
           <Button onClick={() => void saveCore()}>Save</Button>
-        </DialogFooter>
+        </DialogActionBar>
       </DialogContent>
     </Dialog>
   );

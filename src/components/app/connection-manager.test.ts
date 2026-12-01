@@ -10,10 +10,10 @@ assert.match(source, /TooltipTrigger/);
 assert.match(source, /TooltipContent/);
 assert.match(source, /aria-label="Connect"/);
 assert.doesNotMatch(source, /HostActionBtn\s*\n\s*label="Connect"/);
-assert.match(source, /label="Start"/);
-assert.match(source, /label="Stop"/);
-assert.match(source, /label="Edit"/);
-assert.match(source, /label="Remove"/);
+assert.match(source, /label="Start daemon"/);
+assert.match(source, /label="Stop daemon"/);
+assert.match(source, /label="Edit host"/);
+assert.match(source, /label="Remove host"/);
 assert.match(source, /aria-label=\{label\}/);
 assert.doesNotMatch(source, /<Button size="icon-sm"/);
 
@@ -39,5 +39,34 @@ assert.match(source, /status\.toLowerCase\(\) === "connected"/);
 assert.match(source, /onConnecting\?\.\(\)/);
 assert.match(source, /web.disconnect/);
 assert.match(source, /onConnectFailed\?\.\(\)/);
+
+// Menu dialog shares the Preferences frame: title bar, scrolling body, action bar.
+assert.match(source, /export function ConnectionManagerDialog/);
+assert.match(source, /className=\{LARGE_DIALOG_FRAME\}/);
+assert.match(source, /<DialogTitleBar>Connection Manager<\/DialogTitleBar>/);
+assert.match(source, /min-h-0 flex-1 overflow-y-auto/);
+assert.match(source, /<DialogActionBar[^>]*>\s*\{addHostButton\}\s*<Button variant="outline" onClick=\{onClose\}>\s*Close/);
+// Opening the dialog focuses the popup, not "Add host".
+assert.match(source, /initialFocus=\{popupRef\}/);
+// The full-page host picker (Deluge sign-in with no daemon) keeps its card.
+assert.match(source, /<CardTitle>Connection Manager<\/CardTitle>/);
+assert.doesNotMatch(source, /embedded/);
+// Phones drop the Status and Version columns and show them under the host.
+assert.match(source, /hidden px-3 py-2 font-medium sm:table-cell">Status/);
+assert.match(source, /sm:hidden/);
+// Add/edit form submits with Enter and labels its fields.
+assert.match(source, /<form className="contents" onSubmit=/);
+assert.match(source, /htmlFor=\{`\$\{fieldId\}-host`\}/);
+
+const shell = readFileSync(join(dir, "torrent-shell.tsx"), "utf8");
+assert.match(shell, /<ConnectionManagerDialog/);
+assert.doesNotMatch(shell, /<ConnectionManager\s/);
+
+const bars = readFileSync(join(dir, "dialog-bars.tsx"), "utf8");
+assert.match(bars, /shrink-0 border-b p-3 sm:p-4/);
+assert.match(bars, /m-0 shrink-0 rounded-none p-3 sm:p-4/);
+const prefs = readFileSync(join(dir, "preferences-dialog.tsx"), "utf8");
+assert.match(prefs, /<DialogTitleBar>Preferences<\/DialogTitleBar>/);
+assert.match(prefs, /<DialogActionBar>/);
 
 console.log("connection-manager tests passed");

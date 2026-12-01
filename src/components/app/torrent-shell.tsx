@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import { AboutDialog } from "@/components/app/about-dialog";
 import { Brand } from "@/components/app/brand";
-import { ConnectionManager } from "@/components/app/connection-manager";
+import { ConnectionManagerDialog } from "@/components/app/connection-manager";
 import { DragResizeHandle } from "@/components/app/drag-resize-handle";
 import { FilterSidebar, type SidebarFilters } from "@/components/app/filter-sidebar";
 import { PreferencesDialog } from "@/components/app/preferences-dialog";
@@ -1045,19 +1045,13 @@ export function TorrentShell({
       />
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       {caps.connectionManager ? (
-      <Dialog open={hostsOpen} onOpenChange={setHostsOpen}>
-        <DialogContent className="max-w-3xl sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Connection Manager</DialogTitle>
-          </DialogHeader>
-          <ConnectionManager
-            embedded
-            onConnecting={beginHostSwitch}
-            onConnected={finishHostSwitch}
-            onConnectFailed={abortHostSwitch}
-          />
-        </DialogContent>
-      </Dialog>
+        <ConnectionManagerDialog
+          open={hostsOpen}
+          onOpenChange={setHostsOpen}
+          onConnecting={beginHostSwitch}
+          onConnected={finishHostSwitch}
+          onConnectFailed={abortHostSwitch}
+        />
       ) : null}
     </div>
   );

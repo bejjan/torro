@@ -1,13 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Loader2, Pencil, Plus, PlugZap, Power, PowerOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Brand } from "@/components/app/brand";
+import { DialogActionBar, DialogTitleBar } from "@/components/app/dialog-bars";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  LARGE_DIALOG_FRAME,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -44,18 +52,46 @@ async function loadHosts(): Promise<HostRow[]> {
   return rows;
 }
 
+interface ConnectionCallbacks {
+  onConnected: () => void;
+  onConnecting?: () => void;
+  onConnectFailed?: () => void;
+}
+
+/** Connection Manager opened from the main menu: framed like Preferences. */
+export function ConnectionManagerDialog({
+  open,
+  onOpenChange,
+  ...callbacks
+}: ConnectionCallbacks & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const popupRef = useRef<HTMLDivElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Focus the dialog itself so no button opens with a focus ring; Tab reaches the hosts. */}
+      <DialogContent ref={popupRef} initialFocus={popupRef} className={LARGE_DIALOG_FRAME}>
+        <ConnectionManager {...callbacks} onClose={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Host list with add/edit/remove. With `onClose` it renders the inside of a framed dialog
+ * (title bar, scrolling body, action bar); without it, the full-page card shown after a Deluge
+ * sign-in that has no daemon connected yet.
+ */
 export function ConnectionManager({
   onConnected,
   onConnecting,
   onConnectFailed,
   onBack,
-  embedded = false,
-}: {
-  onConnected: () => void;
-  onConnecting?: () => void;
-  onConnectFailed?: () => void;
+  onClose,
+}: ConnectionCallbacks & {
   onBack?: () => void;
-  embedded?: boolean;
+  onClose?: () => void;
 }) {
   const [rows, setRows] = useState<HostRow[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -67,6 +103,7 @@ export function ConnectionManager({
   const [port, setPort] = useState(DEFAULT_PORT);
   const [user, setUser] = useState(DEFAULT_USER);
   const [password, setPassword] = useState("");
+  const fieldId = useId();
 
   const refresh = useCallback(async () => {
     try {
@@ -171,7 +208,8 @@ export function ConnectionManager({
     if (!open) resetForm();
   }
 
-  async function saveHost() {
+  async function saveHost(event: FormEvent) {
+    event.preventDefault();
     try {
       if (editingId) {
         if (!password) {
@@ -193,7 +231,7 @@ export function ConnectionManager({
     }
   }
 
-  const body = (
+  const hostTable = (
     <div className="flex flex-col gap-4">
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="overflow-x-auto rounded-lg border" aria-busy={!loaded}>
@@ -201,8 +239,8 @@ export function ConnectionManager({
           <thead className="bg-muted/50 text-left text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Host</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Version</th>
+              <th className="hidden px-3 py-2 font-medium sm:table-cell">Status</th>
+              <th className="hidden px-3 py-2 font-medium sm:table-cell">Version</th>
               <th className="px-3 py-2 font-medium text-right">Actions</th>
             </tr>
           </thead>
@@ -223,15 +261,22 @@ export function ConnectionManager({
                 return (
                   <tr key={id} className="border-t">
                     <td className="px-3 py-2">
-                      <div className="font-medium">
+                      <div className="font-medium break-all">
                         {hostname}:{p}
                       </div>
                       <div className="text-xs text-muted-foreground">{username || DEFAULT_USER}</div>
+                      {/* Status and Version columns are hidden on phones; show them here instead. */}
+                      <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground sm:hidden">
+                        <HostStatusBadge status={row.status} connected={connected} online={online} />
+                        {row.version ? <span>{row.version}</span> : null}
+                      </div>
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="hidden px-3 py-2 whitespace-nowrap sm:table-cell">
                       <HostStatusBadge status={row.status} connected={connected} online={online} />
                     </td>
-                    <td className="px-3 py-2 text-muted-foreground">{row.version || "—"}</td>
+                    <td className="hidden px-3 py-2 whitespace-nowrap text-muted-foreground sm:table-cell">
+                      {row.version || "—"}
+                    </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
                         {!connected ? (
@@ -246,16 +291,31 @@ export function ConnectionManager({
                             <span className="hidden sm:inline">Connect</span>
                           </Button>
                         ) : null}
-                        <HostActionBtn label="Start" variant="outline" onClick={() => void start(id)}>
+                        <HostActionBtn
+                          label="Start daemon"
+                          variant="outline"
+                          disabled={busy === id}
+                          onClick={() => void start(id)}
+                        >
                           <Power />
                         </HostActionBtn>
-                        <HostActionBtn label="Stop" variant="outline" onClick={() => void stop(id)}>
+                        <HostActionBtn
+                          label="Stop daemon"
+                          variant="outline"
+                          disabled={busy === id}
+                          onClick={() => void stop(id)}
+                        >
                           <PowerOff />
                         </HostActionBtn>
-                        <HostActionBtn label="Edit" variant="outline" onClick={() => openEdit(row)}>
+                        <HostActionBtn label="Edit host" variant="outline" disabled={busy === id} onClick={() => openEdit(row)}>
                           <Pencil />
                         </HostActionBtn>
-                        <HostActionBtn label="Remove" variant="destructive" onClick={() => void remove(id)}>
+                        <HostActionBtn
+                          label="Remove host"
+                          variant="destructive"
+                          disabled={busy === id}
+                          onClick={() => void remove(id)}
+                        >
                           <Trash2 />
                         </HostActionBtn>
                       </div>
@@ -267,55 +327,80 @@ export function ConnectionManager({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={openAdd}>
-          <Plus />
-          Add host
-        </Button>
-        {onBack ? (
-          <Button variant="ghost" onClick={onBack}>
-            Back
-          </Button>
-        ) : null}
-      </div>
-      <Dialog open={formOpen} onOpenChange={onFormOpenChange}>
-        <DialogContent className="sm:max-w-md">
+    </div>
+  );
+
+  const addHostButton = (
+    <Button variant="outline" onClick={openAdd}>
+      <Plus />
+      Add host
+    </Button>
+  );
+
+  const hostForm = (
+    <Dialog open={formOpen} onOpenChange={onFormOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <form className="contents" onSubmit={(event) => void saveHost(event)}>
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit daemon" : "Add daemon"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="grid gap-1.5">
-              <Label>Host</Label>
-              <Input value={host} onChange={(e) => setHost(e.target.value)} />
+              <Label htmlFor={`${fieldId}-host`}>Host</Label>
+              <Input id={`${fieldId}-host`} value={host} onChange={(e) => setHost(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>Port</Label>
-              <Input value={port} onChange={(e) => setPort(e.target.value)} />
+              <Label htmlFor={`${fieldId}-port`}>Port</Label>
+              <Input
+                id={`${fieldId}-port`}
+                inputMode="numeric"
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+              />
             </div>
             <div className="grid gap-1.5">
-              <Label>Username</Label>
-              <Input value={user} onChange={(e) => setUser(e.target.value)} />
+              <Label htmlFor={`${fieldId}-user`}>Username</Label>
+              <Input id={`${fieldId}-user`} value={user} onChange={(e) => setUser(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>Password</Label>
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Label htmlFor={`${fieldId}-password`}>Password</Label>
+              <Input
+                id={`${fieldId}-password`}
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
               {editingId ? (
                 <p className="text-xs text-muted-foreground">Re-enter the daemon password to save changes.</p>
               ) : null}
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => onFormOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => onFormOpenChange(false)}>
               Cancel
             </Button>
-            <Button onClick={() => void saveHost()}>{editingId ? "Save" : "Add"}</Button>
+            <Button type="submit">{editingId ? "Save" : "Add"}</Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 
-  if (embedded) return body;
+  if (onClose) {
+    return (
+      <>
+        <DialogTitleBar>Connection Manager</DialogTitleBar>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">{hostTable}</div>
+        <DialogActionBar className="flex-row justify-between sm:justify-between">
+          {addHostButton}
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+        </DialogActionBar>
+        {hostForm}
+      </>
+    );
+  }
 
   return (
     <div className="flex min-h-svh min-w-0 flex-col items-center justify-center bg-background px-3 py-8 sm:px-4 sm:py-10">
@@ -328,7 +413,18 @@ export function ConnectionManager({
           <CardTitle>Connection Manager</CardTitle>
           <CardDescription>Choose a Deluge daemon to control.</CardDescription>
         </CardHeader>
-        <CardContent>{body}</CardContent>
+        <CardContent className="flex flex-col gap-4">
+          {hostTable}
+          <div className="flex flex-wrap gap-2">
+            {addHostButton}
+            {onBack ? (
+              <Button variant="ghost" onClick={onBack}>
+                Back
+              </Button>
+            ) : null}
+          </div>
+          {hostForm}
+        </CardContent>
       </Card>
     </div>
   );
@@ -378,10 +474,10 @@ function HostTableSkeleton() {
             <div className="h-4 w-36 animate-pulse rounded-md bg-muted" />
             <div className="mt-1.5 h-3 w-20 animate-pulse rounded-md bg-muted" />
           </td>
-          <td className="px-3 py-2">
+          <td className="hidden px-3 py-2 sm:table-cell">
             <div className="h-5 w-16 animate-pulse rounded-full bg-muted" />
           </td>
-          <td className="px-3 py-2">
+          <td className="hidden px-3 py-2 sm:table-cell">
             <div className="h-3 w-12 animate-pulse rounded-md bg-muted" />
           </td>
           <td className="px-3 py-2">
