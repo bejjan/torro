@@ -232,9 +232,9 @@ export function TorrentHoverCard({
           state.leaveFocus = false;
           return false;
         }}
-        // As wide as the name, so a typical release name (~70 characters) sits on
-        // one line; anything longer wraps at 36rem.
-        className="w-max min-w-64 max-w-[min(36rem,calc(100vw-1rem))] cursor-default gap-1.5 p-3"
+        // As wide as the name, so a typical release name (~85 characters) sits on
+        // one line; anything longer wraps at 45rem.
+        className="w-max min-w-64 max-w-[min(45rem,calc(100vw-1rem))] cursor-default gap-1.5 p-3"
         onPointerEnter={() => {
           cancelOpen();
           cancelClose();
