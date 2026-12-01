@@ -33,6 +33,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { activityPanelLayout } from "@/lib/deluge/ui-layout";
 import { cn } from "@/lib/utils";
 
 const CHIP_GRAPH = { width: 40, height: 16 };
@@ -134,9 +135,115 @@ export function SessionMonitor({
           <Separator className="col-span-2 my-0.5" />
           <StatRow label="Connections" value={connections == null ? "—" : String(connections)} />
           {showDht ? <StatRow label="DHT nodes" value={String(stats?.dht_nodes ?? 0)} /> : null}
+          <Separator className="col-span-2 my-0.5" />
+          <HostStatRows stats={stats} />
         </dl>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The activity monitor laid out in the desktop sidebar: always open, as tall
+ * as the user drags it, and showing more as it grows (`activityPanelLayout`):
+ * the two rates, then a graph filling the spare height, then totals, then
+ * connection details.
+ */
+export function ActivityPanel({
+  height,
+  downloadRate,
+  uploadRate,
+  samples,
+  stats,
+  torrents,
+  showDht,
+  className,
+}: {
+  height: number;
+  downloadRate: number;
+  uploadRate: number;
+  samples: readonly SessionRateSample[];
+  stats: SessionStats | null;
+  torrents: Record<string, TorrentStatus> | null | undefined;
+  showDht: boolean;
+  className?: string;
+}) {
+  const layout = activityPanelLayout(height);
+  const connections = stats ? stats.num_connections : null;
+  const totals = layout.totals ? sessionTransferTotals(stats, torrents) : null;
+  const drawable = sparklineIsDrawable(samples);
+
+  return (
+    <section
+      data-session-monitor=""
+      aria-label="Activity monitor"
+      className={cn("flex min-h-0 min-w-0 flex-col gap-1.5 overflow-hidden px-2 py-2 text-xs", className)}
+      style={{ height }}
+    >
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 text-muted-foreground">
+        <Activity className="size-3.5 shrink-0" aria-hidden />
+        <span className="font-medium text-sidebar-foreground">Activity</span>
+        {layout.graph && drawable ? (
+          <span className="ml-auto tabular" title="Graph scale">
+            {formatRate(sparklineMax(samples))}
+          </span>
+        ) : !layout.details ? (
+          <span className="ml-auto tabular" title="Connections">
+            {connections == null ? "—" : formatConnectionCount(connections)}
+          </span>
+        ) : null}
+      </div>
+      {layout.graph ? (
+        <div className="relative min-h-6 min-w-0 flex-1">
+          {drawable ? (
+            <RateSparkline
+              samples={samples}
+              width={200}
+              height={60}
+              stretch
+              className="absolute inset-0 h-full w-full"
+            />
+          ) : (
+            <p className="absolute inset-0 flex items-center justify-center text-center text-muted-foreground">
+              No transfer activity
+            </p>
+          )}
+        </div>
+      ) : null}
+      <dl className="grid shrink-0 grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+        <StatRow
+          label="Download"
+          value={formatRate(downloadRate)}
+          valueClassName="text-[color:var(--downloading)]"
+        />
+        <StatRow label="Upload" value={formatRate(uploadRate)} valueClassName="text-[color:var(--seeding)]" />
+        {totals ? (
+          <>
+            <StatRow label="Downloaded" value={formatBytes(totals.downloaded)} />
+            <StatRow label="Uploaded" value={formatBytes(totals.uploaded)} />
+          </>
+        ) : null}
+        {layout.details ? (
+          <>
+            <StatRow label="Connections" value={connections == null ? "—" : String(connections)} />
+            {showDht ? <StatRow label="DHT nodes" value={String(stats?.dht_nodes ?? 0)} /> : null}
+          </>
+        ) : null}
+        {layout.host ? <HostStatRows stats={stats} /> : null}
+      </dl>
+    </section>
+  );
+}
+
+/** Free disk space and the external IP: what the status bar used to show beside the rates. */
+function HostStatRows({ stats }: { stats: SessionStats | null }) {
+  return (
+    <>
+      <StatRow label="Free space" value={stats ? formatBytes(stats.free_space ?? 0) : "—"} />
+      {stats?.external_ip ? (
+        <StatRow label="External IP" value={stats.external_ip} valueClassName="font-mono truncate" />
+      ) : null}
+    </>
   );
 }
 
@@ -161,11 +268,14 @@ function RateSparkline({
   samples,
   width,
   height,
+  stretch = false,
   className,
 }: {
   samples: readonly SessionRateSample[];
   width: number;
   height: number;
+  /** Fill the element's CSS size instead of `width`×`height`, keeping the lines 1.25px. */
+  stretch?: boolean;
   className?: string;
 }) {
   const max = sparklineMax(samples);
@@ -190,9 +300,10 @@ function RateSparkline({
   if (!down && !up) return null;
   return (
     <svg
-      width={width}
-      height={height}
+      width={stretch ? undefined : width}
+      height={stretch ? undefined : height}
       viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio={stretch ? "none" : undefined}
       className={cn("shrink-0 overflow-visible", className)}
       aria-hidden
     >
@@ -201,6 +312,7 @@ function RateSparkline({
           fill="none"
           stroke="var(--downloading)"
           strokeWidth="1.25"
+          vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
           strokeLinecap="round"
           points={down}
@@ -211,6 +323,7 @@ function RateSparkline({
           fill="none"
           stroke="var(--seeding)"
           strokeWidth="1.25"
+          vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
           strokeLinecap="round"
           points={up}

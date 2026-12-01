@@ -43,13 +43,13 @@ const header = shell.slice(shell.indexOf("<header"), shell.indexOf("{error ?"));
 assert.match(header, /<SessionMonitor/);
 assert.match(shell, /pushRateSample|nextRateSamples/);
 assert.match(shell, /isSessionMonitorChipVisible/);
-assert.ok(
-  header.lastIndexOf("<SearchField") < header.lastIndexOf("<SessionMonitor"),
-  "centered search sits left of the stats chip"
-);
-assert.ok(
-  header.lastIndexOf("<SessionMonitor") < header.lastIndexOf("<AddTorrentDialog"),
-  "stats chip sits in the right cluster with Add torrent"
-);
+// Desktop shows it as an open panel at the foot of the sidebar, laid out by its height.
+assert.match(shell, /<ActivityPanel/);
+assert.match(source, /export function ActivityPanel/);
+assert.match(source, /const layout = activityPanelLayout\(height\);/);
+assert.match(source, /\{layout\.graph \? \(/);
+assert.match(source, /layout\.totals \? sessionTransferTotals/);
+assert.match(source, /\{layout\.details \? \(/);
+assert.match(source, /vectorEffect="non-scaling-stroke"/);
 
 console.log("session-monitor component tests passed");

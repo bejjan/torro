@@ -284,3 +284,60 @@ export function columnWidthFor(id: string, stored: Record<string, number> | unde
   const value = stored?.[id];
   return value == null ? defaultColumnWidth(id) : clampColumnWidth(value, id);
 }
+
+/** Height of the activity panel at the foot of the desktop sidebar, set by dragging its top edge. */
+export const ACTIVITY_PANEL_HEIGHT_STORAGE_KEY = storageKey("activity-height");
+export const ACTIVITY_PANEL_DEFAULT_HEIGHT = 150;
+/** The header and both rates. */
+export const ACTIVITY_PANEL_MIN_HEIGHT = 76;
+export const ACTIVITY_PANEL_MAX_HEIGHT = 420;
+/** The filters above keep at least this much of the sidebar. */
+export const ACTIVITY_PANEL_SIDEBAR_RESERVE = 240;
+
+export function clampActivityPanelHeight(height: number, sidebarHeight?: number): number {
+  if (!Number.isFinite(height)) return ACTIVITY_PANEL_DEFAULT_HEIGHT;
+  let max = ACTIVITY_PANEL_MAX_HEIGHT;
+  if (typeof sidebarHeight === "number" && Number.isFinite(sidebarHeight) && sidebarHeight > 0) {
+    max = Math.min(max, Math.max(ACTIVITY_PANEL_MIN_HEIGHT, sidebarHeight - ACTIVITY_PANEL_SIDEBAR_RESERVE));
+  }
+  return Math.round(Math.min(max, Math.max(ACTIVITY_PANEL_MIN_HEIGHT, height)));
+}
+
+export function parseStoredActivityPanelHeight(raw: string | null | undefined): number {
+  if (raw == null || raw === "") return ACTIVITY_PANEL_DEFAULT_HEIGHT;
+  return clampActivityPanelHeight(Number(raw));
+}
+
+export function loadActivityPanelHeight(): number {
+  return parseStoredActivityPanelHeight(readLocalStorage(ACTIVITY_PANEL_HEIGHT_STORAGE_KEY));
+}
+
+export function saveActivityPanelHeight(height: number) {
+  writeLocalStorage(ACTIVITY_PANEL_HEIGHT_STORAGE_KEY, String(clampActivityPanelHeight(height)));
+}
+
+export type ActivityPanelLayout = {
+  /** A rate graph filling the spare height. */
+  graph: boolean;
+  /** Downloaded and uploaded totals. */
+  totals: boolean;
+  /** Connections and DHT nodes as rows (otherwise the count sits in the header). */
+  details: boolean;
+  /** Free disk space and the external IP. */
+  host: boolean;
+};
+
+/**
+ * What the activity panel shows at a given height: always the header and the
+ * two rates, then a graph, then totals, then connection details, then free
+ * space and the external IP, each once there is room for it with the graph
+ * still readable.
+ */
+export function activityPanelLayout(height: number): ActivityPanelLayout {
+  return {
+    graph: height >= 104,
+    totals: height >= 200,
+    details: height >= 250,
+    host: height >= 300,
+  };
+}

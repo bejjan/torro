@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ACTIVITY_PANEL_DEFAULT_HEIGHT,
+  ACTIVITY_PANEL_MAX_HEIGHT,
+  ACTIVITY_PANEL_MIN_HEIGHT,
+  activityPanelLayout,
+  clampActivityPanelHeight,
+  parseStoredActivityPanelHeight,
   COLUMN_MAX_WIDTH,
   DETAILS_ABS_MAX,
   DETAILS_ABS_MAX_WIDTH,
@@ -178,6 +184,23 @@ assert.equal(parseStoredDetailsWidth("900", 1000), Math.round(1000 * DETAILS_MAX
   assert.match(handle, /edge === "start"/);
   assert.match(handle, /left-0 w-2 -translate-x-1\/2/);
   assert.match(handle, /aria-orientation=\{vertical \? "horizontal" : "vertical"\}/);
+}
+
+// Activity panel: clamped, kept off the filters, and showing more as it grows.
+{
+  assert.equal(clampActivityPanelHeight(Number.NaN), ACTIVITY_PANEL_DEFAULT_HEIGHT);
+  assert.equal(clampActivityPanelHeight(10), ACTIVITY_PANEL_MIN_HEIGHT);
+  assert.equal(clampActivityPanelHeight(9999), ACTIVITY_PANEL_MAX_HEIGHT);
+  assert.equal(clampActivityPanelHeight(300, 400), 160, "the filters keep 240px");
+  assert.equal(clampActivityPanelHeight(300, 200), ACTIVITY_PANEL_MIN_HEIGHT, "never below the minimum");
+  assert.equal(parseStoredActivityPanelHeight(null), ACTIVITY_PANEL_DEFAULT_HEIGHT);
+  assert.equal(parseStoredActivityPanelHeight("junk"), ACTIVITY_PANEL_DEFAULT_HEIGHT);
+  assert.equal(parseStoredActivityPanelHeight("180"), 180);
+  assert.deepEqual(activityPanelLayout(60), { graph: false, totals: false, details: false, host: false });
+  assert.deepEqual(activityPanelLayout(150), { graph: true, totals: false, details: false, host: false });
+  assert.deepEqual(activityPanelLayout(220), { graph: true, totals: true, details: false, host: false });
+  assert.deepEqual(activityPanelLayout(270), { graph: true, totals: true, details: true, host: false });
+  assert.deepEqual(activityPanelLayout(320), { graph: true, totals: true, details: true, host: true });
 }
 
 console.log("ui-layout tests passed");

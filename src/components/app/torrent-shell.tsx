@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import {
   Info,
   LogOut,
@@ -18,8 +26,9 @@ import { ConnectionManagerDialog } from "@/components/app/connection-manager";
 import { DragResizeHandle } from "@/components/app/drag-resize-handle";
 import { FilterSidebar, type SidebarFilters } from "@/components/app/filter-sidebar";
 import { PreferencesDialog } from "@/components/app/preferences-dialog";
-import { SessionMonitor } from "@/components/app/session-monitor";
+import { ActivityPanel, SessionMonitor } from "@/components/app/session-monitor";
 import { SessionProgressFavicon } from "@/components/app/session-progress-favicon";
+import { AppSidebar } from "@/components/app/app-sidebar";
 import { ThemeMenuSub } from "@/components/app/theme-toggle";
 import { TorrentDetails } from "@/components/app/torrent-details";
 import { AddTorrentDialog } from "@/components/app/add-torrent-dialog";
@@ -45,7 +54,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { clientCapabilities, getStoredClientKind, rpc } from "@/lib/deluge/client";
 import { isSessionExpiredMessage } from "@/lib/deluge/session-expired";
-import { formatBytes, formatRate } from "@/lib/deluge/format";
 import { GRID_KEYS } from "@/lib/deluge/keys";
 import { processDownloadFinishedNotifications, resetNotifyCompleteMemory } from "@/lib/notify-complete";
 import {
@@ -56,6 +64,8 @@ import {
 } from "@/lib/deluge/label-plugin";
 import {
   addTorrentShortcutTitle,
+  addTorrentShortcutLabel,
+  torrentSearchShortcutLabel,
   classifyEscapeTarget,
   decideAddTorrentShortcutAction,
   decideEscapeSelectionAction,
@@ -110,6 +120,10 @@ import {
   clampDetailsHeight,
   clampDetailsWidth,
   clampSidebarWidth,
+  ACTIVITY_PANEL_DEFAULT_HEIGHT,
+  clampActivityPanelHeight,
+  loadActivityPanelHeight,
+  saveActivityPanelHeight,
   columnWidthFor,
   loadDetailsDock,
   loadDetailsHeight,
@@ -187,6 +201,7 @@ export function TorrentShell({
   );
   const [columnOrder, setColumnOrder] = useState<TorrentColumnId[]>(defaultTorrentColumnOrder);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  const [activityHeight, setActivityHeight] = useState(ACTIVITY_PANEL_DEFAULT_HEIGHT);
   const [detailsHeight, setDetailsHeight] = useState(DETAILS_DEFAULT_HEIGHT);
   const [detailsWidth, setDetailsWidth] = useState(DETAILS_DEFAULT_WIDTH);
   const [detailsDock, setDetailsDock] = useState<DetailsDock>(DETAILS_DEFAULT_DOCK);
@@ -209,6 +224,8 @@ export function TorrentShell({
   const [searchFieldTitle, setSearchFieldTitle] = useState<string | undefined>(undefined);
   const [searchPlaceholder, setSearchPlaceholder] = useState(DEFAULT_TORRENT_SEARCH_PLACEHOLDER);
   const [addTorrentLabel, setAddTorrentLabel] = useState(DEFAULT_ADD_TORRENT_LABEL);
+  /** ⌘F / ⌘D, or Ctrl+F / Ctrl+D, for the sidebar's Search and Add torrent rows. */
+  const [shortcutHints, setShortcutHints] = useState<{ search?: string; add?: string }>({});
 
   // Latest-value refs for handlers and async callbacks. Synced after commit:
   // React forbids writing refs during render. Keep this the first effect so
@@ -226,9 +243,11 @@ export function TorrentShell({
     setSearchFieldTitle(torrentSearchShortcutTitle(isMac));
     setSearchPlaceholder(torrentSearchPlaceholder(isMac));
     setAddTorrentLabel(addTorrentShortcutTitle(isMac));
+    setShortcutHints({ search: torrentSearchShortcutLabel(isMac), add: addTorrentShortcutLabel(isMac) });
     setVisibleColumnIds(loadTorrentColumnVisibility());
     setColumnOrder(loadTorrentColumnOrder());
     setSidebarWidth(loadSidebarWidth());
+    setActivityHeight(loadActivityPanelHeight());
     setDetailsHeight(loadDetailsHeight());
     setDetailsWidth(loadDetailsWidth());
     setDetailsDock(loadDetailsDock());
@@ -265,6 +284,17 @@ export function TorrentShell({
     setSidebarWidth((width) => {
       const next = clampSidebarWidth(width + dx, containerWidth);
       saveSidebarWidth(next);
+      return next;
+    });
+  }, []);
+
+  const resizeActivity = useCallback((dy: number) => {
+    // The sidebar spans the split's full height.
+    const sidebarHeight = splitRef.current?.getBoundingClientRect().height;
+    setActivityHeight((height) => {
+      // Top-edge handle: pointer up (negative dy) grows the panel.
+      const next = clampActivityPanelHeight(height - dy, sidebarHeight);
+      saveActivityPanelHeight(next);
       return next;
     });
   }, []);
@@ -701,6 +731,59 @@ export function TorrentShell({
   /** Width the desktop sidebar covers; the list runs underneath it by this much. */
   const sidebarInset = !mobile && showSidebar ? sidebarWidth : 0;
 
+  /**
+   * Desktop keeps everything in the sidebar. The top bar is for phones, whose
+   * sidebar is a sheet, and for a desktop with the sidebar turned off.
+   */
+  const topBar = mobile || sidebarInset === 0;
+
+  const addTorrent = (variant: "toolbar" | "sidebar") => (
+    <AddTorrentDialog
+      variant={variant}
+      shortcutHint={shortcutHints.add}
+      open={addOpen}
+      onOpenChange={setAddOpen}
+      sourceMenuOpen={addMenuOpen}
+      onSourceMenuOpenChange={setAddMenuOpen}
+      pickDefaultAddRef={pickDefaultAddRef}
+      defaultPath={downloadPath}
+      existingTorrentIds={Object.keys(ui?.torrents ?? {})}
+      label={addTorrentLabel}
+      onAdded={() => {
+        setFilters((prev) => selectSidebarState(prev, FILTER_DOWNLOADING));
+        void poll();
+      }}
+    />
+  );
+
+  const sessionMonitorVisible = isSessionMonitorChipVisible(ui?.connected);
+
+  const sidebarSearchOpen = searchExpanded || search !== "";
+  /** The sidebar search's close button and Escape: clear it, fold it away, leave the field. */
+  const closeSidebarSearch = () => {
+    setSearch("");
+    setSearchExpanded(false);
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches(TORRENT_SEARCH_SELECTOR)) active.blur();
+  };
+
+  /**
+   * Matches while searching and the selection size, under the search field.
+   * Nothing to say otherwise: the filters already show how many torrents there are.
+   */
+  const listSummaryText = [
+    search.trim() ? `${torrents.length.toLocaleString()} match${torrents.length === 1 ? "" : "es"}` : null,
+    selectedIds.length ? `${selectedIds.length.toLocaleString()} selected` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Always rendered, one line tall even when empty, so the filters below never jump.
+  const listSummary = (
+    <p className="h-4 min-w-0 truncate px-0.5 text-xs leading-4 text-muted-foreground tabular" aria-live="polite">
+      {listSummaryText}
+    </p>
+  );
+
   const table = (
     <TorrentTable
       torrents={torrents}
@@ -736,6 +819,7 @@ export function TorrentShell({
   return (
     <div className="flex h-svh min-h-0 flex-col overflow-hidden bg-background">
       <SessionProgressFavicon progress={faviconProgress} />
+      {topBar ? (
       <header className="flex min-h-10 min-w-0 shrink-0 items-center gap-1 border-b px-1.5 py-1.5 sm:gap-2 sm:px-2 md:px-3">
         {searchExpanded ? (
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:hidden">
@@ -819,7 +903,7 @@ export function TorrentShell({
             className="relative w-[min(20rem,30vw)] xl:w-[min(24rem,36vw)] max-sm:hidden"
           />
           <div className="ml-auto flex min-w-0 items-center justify-end gap-1 sm:ml-0 sm:gap-2">
-            {isSessionMonitorChipVisible(ui?.connected) ? (
+            {sessionMonitorVisible ? (
               <SessionMonitor
                 downloadRate={downloadRate}
                 uploadRate={uploadRate}
@@ -843,23 +927,11 @@ export function TorrentShell({
                 <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" aria-hidden />
               ) : null}
             </Button>
-            <AddTorrentDialog
-              open={addOpen}
-              onOpenChange={setAddOpen}
-              sourceMenuOpen={addMenuOpen}
-              onSourceMenuOpenChange={setAddMenuOpen}
-              pickDefaultAddRef={pickDefaultAddRef}
-              defaultPath={downloadPath}
-              existingTorrentIds={Object.keys(ui?.torrents ?? {})}
-              label={addTorrentLabel}
-              onAdded={() => {
-                setFilters((prev) => selectSidebarState(prev, FILTER_DOWNLOADING));
-                void poll();
-              }}
-            />
+            {addTorrent("toolbar")}
           </div>
         </div>
       </header>
+      ) : null}
 
       {error ? (
         <div className="min-w-0 border-b bg-destructive/10 px-3 py-1.5 text-sm break-words text-destructive">
@@ -875,21 +947,73 @@ export function TorrentShell({
             style={{ width: sidebarWidth }}
           >
             <aside className="sidebar-glass flex h-full min-h-0 min-w-0 flex-col overflow-hidden text-sidebar-foreground">
-              <FilterSidebar
-                filters={sidebarFilterTree}
-                selected={filters}
-                onSelect={setFilters}
-                showZero={showZeroFilters}
-                labelPluginEnabled={labelPluginEnabled}
-                definedLabels={labels}
-                sessionStates={sessionCatalog.states}
-                sessionTrackers={sessionCatalog.trackers}
-                sessionLabels={sessionCatalog.labels}
-                onLabelsChanged={onLabelsChanged}
-                showLabelGroup={caps.kind === "deluge" || Boolean(ui?.filters?.label)}
-                loading={sidebarLoading}
-                className="h-full min-w-0"
-              />
+              <AppSidebar
+                showConnectionManager={caps.connectionManager}
+                onAbout={() => setAboutOpen(true)}
+                onConnectionManager={() => setHostsOpen(true)}
+                onPreferences={() => setPrefsOpen(true)}
+                onSignOut={() => void logout()}
+                // Search is a row of the list until it is used; it stays a field while a search is active.
+                searchOpen={sidebarSearchOpen}
+                searchHint={shortcutHints.search}
+                onOpenSearch={() => {
+                  wantSearchFocusRef.current = true;
+                  setSearchExpanded(true);
+                }}
+                onCloseSearch={closeSidebarSearch}
+                search={
+                  <SearchField
+                    value={search}
+                    onChange={setSearch}
+                    title={searchFieldTitle}
+                    placeholder={searchPlaceholder}
+                    className="w-full"
+                    inputClassName="pr-8"
+                    onKeyDown={(event) => {
+                      // Escape clears the search and turns the field back into its row.
+                      if (event.key !== "Escape") return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      closeSidebarSearch();
+                    }}
+                    onBlur={() => {
+                      if (!search) setSearchExpanded(false);
+                    }}
+                  />
+                }
+                addActions={addTorrent("sidebar")}
+                summary={listSummary}
+                onResizeActivity={resizeActivity}
+                activity={
+                  sessionMonitorVisible ? (
+                    <ActivityPanel
+                      height={activityHeight}
+                      downloadRate={downloadRate}
+                      uploadRate={uploadRate}
+                      samples={rateSamples}
+                      stats={stats}
+                      torrents={ui?.torrents}
+                      showDht={caps.dhtNodes}
+                    />
+                  ) : null
+                }
+              >
+                <FilterSidebar
+                  filters={sidebarFilterTree}
+                  selected={filters}
+                  onSelect={setFilters}
+                  showZero={showZeroFilters}
+                  labelPluginEnabled={labelPluginEnabled}
+                  definedLabels={labels}
+                  sessionStates={sessionCatalog.states}
+                  sessionTrackers={sessionCatalog.trackers}
+                  sessionLabels={sessionCatalog.labels}
+                  onLabelsChanged={onLabelsChanged}
+                  showLabelGroup={caps.kind === "deluge" || Boolean(ui?.filters?.label)}
+                  loading={sidebarLoading}
+                  className="h-full min-w-0"
+                />
+              </AppSidebar>
             </aside>
             <DragResizeHandle
               variant="sidebar"
@@ -961,29 +1085,12 @@ export function TorrentShell({
         </div>
       </div>
 
-      <footer className="min-w-0 shrink-0 border-t bg-sidebar text-xs text-muted-foreground">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 overflow-x-auto px-2 py-1.5 sm:px-3">
-          <span className="shrink-0">
-            {torrents.length} torrent{torrents.length === 1 ? "" : "s"}
-            {selectedIds.length ? ` · ${selectedIds.length} selected` : ""}
-          </span>
-          {showSessionSpeed ? (
-            <span className="flex shrink-0 items-center gap-2">
-              <span className="text-[color:var(--downloading)] tabular">↓ {formatRate(downloadRate)}</span>
-              <span className="text-[color:var(--seeding)] tabular">↑ {formatRate(uploadRate)}</span>
-            </span>
-          ) : null}
-          <span className="shrink-0">Connections {stats?.num_connections ?? 0}</span>
-          {caps.dhtNodes ? <span className="shrink-0">DHT {stats?.dht_nodes ?? 0}</span> : null}
-          <span className="shrink-0">Free {formatBytes(stats?.free_space ?? 0)}</span>
-          <span className="min-w-0 max-w-full truncate font-mono sm:ml-auto">{stats?.external_ip || ""}</span>
-        </div>
-      </footer>
 
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent side="left" className="w-[min(18rem,100%)] p-0">
-          <SheetHeader className="p-3">
+          <SheetHeader className="gap-0.5 p-3">
             <SheetTitle>Filters</SheetTitle>
+            {listSummary}
           </SheetHeader>
           <FilterSidebar
             filters={sidebarFilterTree}
@@ -1075,6 +1182,9 @@ function SearchField({
   autoFocus,
   title,
   placeholder,
+  onKeyDown,
+  onBlur,
+  inputClassName,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -1082,6 +1192,9 @@ function SearchField({
   autoFocus?: boolean;
   title?: string;
   placeholder: string;
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+  onBlur?: () => void;
+  inputClassName?: string;
 }) {
   return (
     <div className={cn("relative min-w-0", className)}>
@@ -1094,7 +1207,9 @@ function SearchField({
         aria-label="Search torrents"
         title={title}
         autoFocus={autoFocus}
-        className="h-8 min-w-0 pl-7"
+        onKeyDown={onKeyDown}
+        onBlur={onBlur}
+        className={cn("h-8 min-w-0 pl-7", inputClassName)}
       />
     </div>
   );

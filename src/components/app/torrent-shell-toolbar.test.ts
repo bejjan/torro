@@ -13,10 +13,6 @@ const header = shell.slice(
   shell.indexOf("<header"),
   shell.indexOf("{error ?")
 );
-const footer = shell.slice(
-  shell.indexOf("<footer"),
-  shell.indexOf("<Sheet open={sidebarOpen}")
-);
 const dialogs = readFileSync(join(dir, "add-torrent-dialog.tsx"), "utf8");
 const addTrigger = dialogs.slice(
   dialogs.indexOf("<PopoverTrigger"),
@@ -32,30 +28,77 @@ assert.match(header, /sm:grid-cols-\[minmax\(0,1fr\)_auto_minmax\(0,1fr\)\]/);
 assert.match(header, /aria-label="Search torrents"/);
 assert.match(header, /sm:hidden/);
 assert.match(header, /Close search/);
-assert.match(header, /<AddTorrentDialog/);
+// The top bar is for phones, and for a desktop with the sidebar turned off.
+assert.match(shell, /const topBar = mobile \|\| sidebarInset === 0;/);
+assert.match(shell, /\{topBar \? \(\s*<header/);
+// Add torrent and the activity monitor are built once and placed in the top bar or the sidebar.
+assert.equal([...shell.matchAll(/<AddTorrentDialog/g)].length, 1, "one AddTorrentDialog element");
+assert.match(header, /\{addTorrent\("toolbar"\)\}/);
 assert.match(header, /<SessionMonitor/);
-assert.match(header, /data-session-monitor|isSessionMonitorChipVisible/);
+assert.match(shell, /isSessionMonitorChipVisible/);
 assert.ok(
   header.lastIndexOf("<SearchField") < header.lastIndexOf("<SessionMonitor"),
   "centered search sits left of the stats chip"
 );
 assert.ok(
-  header.lastIndexOf("<SearchField") < header.lastIndexOf("<AddTorrentDialog"),
+  header.lastIndexOf("<SearchField") < header.lastIndexOf('addTorrent("toolbar")'),
   "Add torrent sits after search"
 );
 assert.ok(
-  header.lastIndexOf("<SessionMonitor") < header.lastIndexOf("<AddTorrentDialog"),
+  header.lastIndexOf("<SessionMonitor") < header.lastIndexOf('addTorrent("toolbar")'),
   "stats chip sits in the right cluster with Add torrent"
 );
 assert.ok(
-  header.lastIndexOf('aria-label="Search torrents"') < header.lastIndexOf("<AddTorrentDialog"),
+  header.lastIndexOf('aria-label="Search torrents"') < header.lastIndexOf('addTorrent("toolbar")'),
   "Add torrent sits after the mobile search icon"
 );
-assert.equal(
-  [...header.matchAll(/<AddTorrentDialog/g)].length,
-  1,
-  "one Add torrent trigger lives in the header"
-);
+
+// Desktop: everything lives in the sidebar.
+const sidebarShell = shell.slice(shell.indexOf("<AppSidebar"), shell.indexOf("</AppSidebar>"));
+assert.match(sidebarShell, /addActions=\{addTorrent\("sidebar"\)\}/);
+assert.match(sidebarShell, /<SearchField/);
+// The activity monitor is an open panel at the foot, as tall as its top edge is dragged.
+assert.match(sidebarShell, /<ActivityPanel\s+height=\{activityHeight\}/);
+assert.match(sidebarShell, /onResizeActivity=\{resizeActivity\}/);
+assert.match(shell, /clampActivityPanelHeight\(height - dy, sidebarHeight\)/);
+assert.match(shell, /saveActivityPanelHeight\(next\)/);
+assert.match(shell, /setActivityHeight\(loadActivityPanelHeight\(\)\)/);
+assert.match(sidebarShell, /onPreferences=\{\(\) => setPrefsOpen\(true\)\}/);
+assert.match(sidebarShell, /onSignOut=\{\(\) => void logout\(\)\}/);
+assert.match(sidebarShell, /<FilterSidebar/);
+const appSidebar = readFileSync(join(dir, "app-sidebar.tsx"), "utf8");
+// The logo is the menu: About, Connection Manager, Theme, Sign out. Preferences is a button.
+assert.match(appSidebar, /aria-label="torro menu"/);
+assert.match(appSidebar, /<Brand /);
+assert.match(appSidebar, /About torro/);
+assert.match(appSidebar, /Connection Manager…/);
+assert.match(appSidebar, /<ThemeMenuSub \/>/);
+assert.doesNotMatch(appSidebar, /Preferences…/);
+assert.match(appSidebar, /<DropdownMenuItem[^>]*onClick=\{onSignOut\}>\s*<LogOut \/> Sign out/);
+assert.ok(appSidebar.indexOf("<ThemeMenuSub />") < appSidebar.lastIndexOf("Sign out"), "Sign out ends the menu");
+// A list of actions like Claude's: Search (the field while in use), the add rows, Preferences.
+assert.match(appSidebar, /<nav aria-label="Actions"/);
+const nav = appSidebar.slice(appSidebar.indexOf("<nav"), appSidebar.indexOf("</nav>"));
+assert.ok(nav.indexOf("{searchOpen ?") < nav.indexOf("{addActions}"), "Search leads the list");
+assert.ok(nav.indexOf("{addActions}") < nav.indexOf('label="Preferences"'), "Preferences ends the list");
+// The first add row is named by its source, with a file icon.
+assert.match(dialogs, /const SIDEBAR_ADD_FILE_LABEL = "Add file";/);
+assert.match(dialogs, /icon=\{<File \/>\}\s+label=\{SIDEBAR_ADD_FILE_LABEL\}/);
+assert.match(nav, /\{searchOpen \? \(/);
+assert.match(nav, /aria-label="Close search"/);
+assert.match(appSidebar, /hint=\{searchHint\}/);
+assert.match(sidebarShell, /searchHint=\{shortcutHints\.search\}/);
+assert.match(shell, /shortcutHint=\{shortcutHints\.add\}/);
+// The add rows: Add torrent, then magnet and URL, replacing the split button's menu.
+assert.match(dialogs, /label="Add magnet" onClick=\{\(\) => setSourcePrompt\("magnet"\)\}/);
+assert.match(dialogs, /label="Add from URL" onClick=\{\(\) => setSourcePrompt\("url"\)\}/);
+const navItem = readFileSync(join(dir, "sidebar-nav-item.tsx"), "utf8");
+assert.match(navItem, /export const SIDEBAR_NAV_ITEM_CLASS/);
+assert.match(navItem, /export function SidebarNavItem/);
+assert.match(appSidebar, /<DragResizeHandle variant="row" ariaLabel="Resize activity monitor"/);
+assert.ok(appSidebar.indexOf("{children}") < appSidebar.indexOf("{activity}"), "activity sits at the foot");
+// The sidebar variants open to the right of the sidebar.
+assert.match(dialogs, /side=\{sidebar \? "right" : undefined\}/);
 
 assert.match(dialogs, /<DropdownMenu open=\{sourceMenuOpen\}/);
 assert.match(dialogs, /<DropdownMenuTrigger/);
@@ -70,10 +113,10 @@ assert.doesNotMatch(addTrigger, /Add torrent…/);
 assert.doesNotMatch(addTrigger, /variant=/);
 assert.doesNotMatch(addTrigger, /size=/);
 assert.doesNotMatch(addTrigger, /disabled/);
-assert.match(shell, /className="h-8 min-w-0 pl-7"/);
+assert.match(shell, /cn\("h-8 min-w-0 pl-7", inputClassName\)/);
 assert.match(dialogs, /h-8 min-w-0 shrink-0 px-2 xl:shrink xl:px-2.5/);
 assert.ok(
-  shell.includes('className="h-8 min-w-0 pl-7"') &&
+  shell.includes('"h-8 min-w-0 pl-7"') &&
     dialogs.includes("h-8 min-w-0 shrink-0 px-2 xl:shrink xl:px-2.5"),
   "Search input and Add torrent share h-8"
 );
@@ -177,10 +220,24 @@ assert.ok(
   "Remove is in its own section after the last separator"
 );
 
-assert.match(footer, /overflow-x-auto/);
-assert.match(footer, /flex-wrap/);
-assert.match(footer, /showSessionSpeed/);
-assert.match(footer, /sm:ml-auto/);
+// No bottom status bar. Its rates, connections and DHT are in the activity monitor, free
+// space and the external IP joined it, and the torrent count sits under the search field
+// (and under the title of the phone's filter sheet).
+assert.doesNotMatch(shell, /<footer/);
+// Only while searching or with a selection; the filters already show the totals.
+assert.match(shell, /search\.trim\(\) \? `\$\{torrents\.length\.toLocaleString\(\)\} match/);
+assert.match(shell, /selectedIds\.length \? `\$\{selectedIds\.length\.toLocaleString\(\)\} selected` : null/);
+// The line keeps its height when empty, so the sidebar does not jump as it shows and hides.
+assert.match(shell, /<p className="h-4 min-w-0 truncate[^"]*" aria-live="polite">\s*\{listSummaryText\}/);
+assert.match(sidebarShell, /summary=\{listSummary\}/);
+assert.match(shell, /<SheetTitle>Filters<\/SheetTitle>\s*\{listSummary\}/);
+const monitor = readFileSync(join(dir, "session-monitor.tsx"), "utf8");
+assert.match(monitor, /function HostStatRows/);
+assert.match(monitor, /label="Free space"/);
+assert.match(monitor, /label="External IP"/);
+assert.match(monitor, /\{layout\.host \? <HostStatRows stats=\{stats\} \/> : null\}/);
+// The split button's divider is its left edge only, not an outline around the arrow.
+assert.match(dialogs, /rounded-l-none border-transparent border-l-primary-foreground\/25/);
 
 assert.match(shell, /show_session_speed|isWebSessionSpeedVisible|showSessionSpeed/);
 assert.match(shell, /w-\[min\(18rem,100%\)\]/);

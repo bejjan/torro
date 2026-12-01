@@ -31,14 +31,9 @@ assert.match(titleEffect, /document\.title = DEFAULT_DOCUMENT_TITLE/);
 assert.match(titleEffect, /}, \[\]\)/);
 assert.doesNotMatch(titleEffect, /\[downloadRate, uploadRate, showSessionSpeed\]/);
 
-const footer = shell.slice(
-  shell.indexOf("<footer"),
-  shell.indexOf("<Sheet open={sidebarOpen}")
-);
-assert.match(footer, /showSessionSpeed/);
-assert.match(footer, /formatRate\(downloadRate\)/);
-assert.match(footer, /formatRate\(uploadRate\)/);
-assert.doesNotMatch(footer, /stats\s*&&\s*\(/);
+// No status bar: the rates live in the activity monitor, the tab title keeps showSessionSpeed.
+assert.doesNotMatch(shell, /<footer/);
+assert.match(shell, /sessionSpeedDocumentTitle\(downloadRate, uploadRate, showSessionSpeed\)/);
 
 assert.match(shell, /SessionProgressFavicon/);
 assert.match(shell, /<SessionProgressFavicon progress=\{faviconProgress\}/);

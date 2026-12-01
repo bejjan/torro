@@ -9,7 +9,7 @@ const shell = readFileSync(join(dir, "torrent-shell.tsx"), "utf8");
 const table = readFileSync(join(dir, "torrent-table.tsx"), "utf8");
 const css = readFileSync(join(dir, "../../app/globals.css"), "utf8");
 
-const split = shell.slice(shell.indexOf("<div ref={splitRef}"), shell.indexOf("<footer"));
+const split = shell.slice(shell.indexOf("<div ref={splitRef}"), shell.indexOf("<Sheet open={sidebarOpen}"));
 const sheet = shell.slice(shell.indexOf("<Sheet open={sidebarOpen}"), shell.indexOf("</Sheet>"));
 
 // Desktop sidebar is translucent and layered above the list; the mobile sheet stays opaque.
