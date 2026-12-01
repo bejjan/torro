@@ -114,6 +114,8 @@ type TorrentRowTone = {
   selected: boolean;
   selectedAbove?: boolean;
   selectedBelow?: boolean;
+  /** Lights up under the pointer. Off for the loading skeleton, which has nothing to act on. */
+  hoverable?: boolean;
 };
 
 /**
@@ -139,6 +141,7 @@ export function torrentRowHighlightClassName({
   selected,
   selectedAbove = false,
   selectedBelow = false,
+  hoverable = true,
 }: TorrentRowTone): string {
   const mergeTop = selected && selectedAbove;
   const mergeBottom = selected && selectedBelow;
@@ -152,7 +155,10 @@ export function torrentRowHighlightClassName({
           ? "rounded-t-md"
           : "rounded-md",
     !selected && striped && "bg-muted/50",
-    selected && "bg-primary/10"
+    // Hover is one step above the stripe; a selected row goes one step deeper.
+    hoverable && !selected && "group-hover:bg-foreground/5 dark:group-hover:bg-white/10",
+    // Dark mode tints with white: a translucent blue on near-black reads muddy.
+    selected && "bg-primary/10 group-hover:bg-primary/15 dark:bg-white/20 dark:group-hover:bg-white/25"
   );
 }
 
@@ -762,7 +768,7 @@ function TorrentListSkeleton({
                 <td
                   aria-hidden
                   data-row-highlight=""
-                  className={torrentRowHighlightClassName({ striped, selected: false })}
+                  className={torrentRowHighlightClassName({ striped, selected: false, hoverable: false })}
                 />
               </tr>
             );
