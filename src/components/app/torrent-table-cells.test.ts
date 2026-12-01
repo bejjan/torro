@@ -54,7 +54,19 @@ assert.match(selected, /bg-primary\/10/);
 assert.match(stripedHighlight, /bg-muted\/50/);
 assert.match(unstriped, /cursor-default/);
 assert.doesNotMatch(unstriped, /cursor-pointer/);
-assert.doesNotMatch(unstripedHighlight, /group-hover/);
+// Every row lights up under the pointer; selected rows a step deeper.
+assert.match(unstripedHighlight, /group-hover:bg-foreground\/5/);
+assert.match(stripedHighlight, /group-hover:bg-foreground\/5/);
+// The loading skeleton has no hover.
+assert.doesNotMatch(
+  torrentRowHighlightClassName({ striped: true, selected: false, hoverable: false }),
+  /group-hover/
+);
+assert.match(table, /torrentRowHighlightClassName\(\{ striped, selected: false, hoverable: false \}\)/);
+assert.match(selected, /group-hover:bg-primary\/15/);
+// Dark mode selects with white, not translucent blue.
+assert.match(selected, /dark:bg-white\/20/);
+assert.doesNotMatch(stripedHighlight, /dark:bg-white/);
 assert.doesNotMatch(unstripedHighlight, /(?:^|\s)bg-muted\/50(?:\s|$)/);
 assert.match(selectedMid, /rounded-none/);
 assert.doesNotMatch(selectedMid, /rounded-(?:md|t-md|b-md)\b/);
@@ -102,9 +114,7 @@ assert.match(table, /torrentRowHighlightClassName/);
 assert.match(table, /data-row-highlight/);
 assert.match(table, /absolute inset-y-0 left-1\.5 right-1\.5/);
 assert.match(table, /bg-muted\/50/);
-assert.match(table, /selected && "bg-primary\/10"/);
-assert.doesNotMatch(table, /group-hover:bg-primary\/15/);
-assert.doesNotMatch(table, /group-hover:bg-muted\/70/);
+assert.match(table, /selected && "bg-primary\/10 group-hover:bg-primary\/15 dark:bg-white\/20 dark:group-hover:bg-white\/25"/);
 assert.match(table, /cursor-default \[transform:translateZ\(0\)\]/);
 assert.doesNotMatch(table, /cursor-pointer \[transform:translateZ\(0\)\]/);
 assert.doesNotMatch(table, /\[&>td\]:bg-muted\/50/);

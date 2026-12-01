@@ -219,7 +219,7 @@ export function LocationInput({
         >
           <Autocomplete.Popup
             data-slot="location-suggestions"
-            className="w-(--anchor-width) min-w-56 origin-(--transform-origin) rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+            className="w-(--anchor-width) min-w-56 origin-(--transform-origin) rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden"
           >
             <Autocomplete.List aria-label="Recent locations" className="max-h-64 overflow-y-auto">
               {listed.map((path, index) =>
