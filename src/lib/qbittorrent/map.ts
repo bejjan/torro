@@ -205,7 +205,8 @@ export function mapQbittorrentPeers(
 ): TorrentPeer[] {
   return Object.values(peers ?? {}).map((peer) => ({
     client: peer.client || "",
-    country: peer.country || peer.country_code || "",
+    // The ISO code gives the Peers tab a flag; the name is a fallback.
+    country: peer.country_code || peer.country || "",
     down_speed: Number(peer.dl_speed ?? 0) || 0,
     up_speed: Number(peer.up_speed ?? 0) || 0,
     ip: peer.port ? `${peer.ip || ""}:${peer.port}` : peer.ip || "",
