@@ -2,7 +2,7 @@
 <!-- torro mark, Liquid Glass. Source: Figma "torro icon / Liquid Glass / default". -->
 <defs>
 <linearGradient id="b" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse"><stop stop-color="#FF4A5C"/><stop offset="1" stop-color="#D4002B"/></linearGradient>
-<radialGradient id="s" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(512 198.88) scale(588.571 329.6)"><stop stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="s" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(512 198.88) scale(588.571 329.6)"><stop stop-color="#fff" stop-opacity=".24"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <linearGradient id="g" x1="505.562" y1="306" x2="505.562" y2="718" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#FFE6E9"/></linearGradient>
 <linearGradient id="r" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>
 <clipPath id="c"><path d="M382.8 100H641.2C722.63 100 763.34 100 807.17 113.86C855.03 131.28 892.72 168.97 910.14 216.83C924 260.66 924 301.37 924 382.8V641.2C924 722.63 924 763.34 910.14 807.17C892.72 855.03 855.03 892.72 807.17 910.14C763.34 924 722.63 924 641.2 924H382.8C301.37 924 260.66 924 216.83 910.14C168.97 892.72 131.28 855.03 113.86 807.17C100 763.34 100 722.63 100 641.2V382.8C100 301.37 100 260.66 113.86 216.83C131.28 168.97 168.97 131.28 216.83 113.86C260.66 100 301.37 100 382.8 100Z"/></clipPath>

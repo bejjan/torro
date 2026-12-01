@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * "torro" set in Jost Medium (SIL Open Font License 1.1), outlined, so the
- * font itself is not shipped. The viewBox centres the x-height on the box, so
- * the letters sit on the mark's midline when the two are centred together.
+ * font itself is not shipped. The viewBox is padded so that, centred on the
+ * mark, the letters sit where the Figma lockup puts them: the x-height band 2
+ * units (of the 64-unit mark) below the mark's midline.
  * Height is in em: at `text-base` it matches a 24px mark, the lockup's 0.45×
  * x-height-to-mark ratio. Source: Figma "torro lockup / 04 Jost".
  */
@@ -38,12 +39,12 @@ export function Brand({
       <svg
         role="img"
         aria-label="torro"
-        viewBox="0 0 128 48.75"
+        viewBox="0 -4 128 52.75"
         width={128}
-        height={48.75}
+        height={52.75}
         fill="currentColor"
         // Inline so Button's `[&_svg:not([class*='size-'])]:size-4` icon rule can't shrink it.
-        style={{ height: "1.143em", width: "auto" }}
+        style={{ height: "1.236em", width: "auto" }}
         className={cn("shrink-0 text-base", wordmarkClassName)}
       >
         <path d={WORDMARK_PATH} />
