@@ -8,6 +8,7 @@ import {
 import { parseMagnetName, trackerHost } from "@/lib/deluge/format";
 import { inventDemoFilesTree, parseMagnetInfoHash, type TorrentInfoDir } from "@/lib/deluge/files-tree";
 import { TR_PRIORITY, resolveTransmissionIds, torrentKey } from "./map";
+import { parseTorrentMetainfo } from "@/lib/torrent-metainfo";
 import {
   TR_STATUS,
   type TransmissionRpcRequest,
@@ -553,15 +554,20 @@ export function handleTransmissionDemoUpload(
   metainfo = "",
   admin?: AdminDemoConfig | null
 ) {
-  const infoHash = fakeHash(name + String(size));
+  // A real .torrent describes itself: its name, hash and files. Only the demo's
+  // placeholder uploads (no file list in them) get an invented tree.
+  const parsed = metainfo ? parseTorrentMetainfo(Buffer.from(metainfo, "base64")) : null;
+  const infoHash = parsed?.infoHash ?? fakeHash(name + String(size));
   const path = `/tmp/torro-tx-${infoHash}.torrent`;
-  getState(admin).uploads[path] = {
-    name: name.replace(/\.torrent$/i, "") || name,
-    size: size || 400 * 1024 ** 2,
-    metainfo,
-    filesTree: inventDemoFilesTree(name, size || 400 * 1024 ** 2),
-    infoHash,
-  };
+  getState(admin).uploads[path] = parsed
+    ? { name: parsed.name, size: parsed.size, metainfo, filesTree: parsed.filesTree, infoHash }
+    : {
+        name: name.replace(/\.torrent$/i, "") || name,
+        size: size || 400 * 1024 ** 2,
+        metainfo,
+        filesTree: inventDemoFilesTree(name, size || 400 * 1024 ** 2),
+        infoHash,
+      };
   return { success: true, files: [path] };
 }
 
