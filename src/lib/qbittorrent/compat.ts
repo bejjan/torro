@@ -310,6 +310,8 @@ export async function handleQbittorrentCompat(
           };
           return { id, result: info, error: null };
         }
+        // A real connection must not preview an invented file list (the upload is gone, e.g. a restart).
+        if (!demo) return { id, result: null, error: { message: "The uploaded torrent is no longer here. Add the file again.", code: 0 } };
         const name = path.split(/[/\\]/).pop()?.replace(/\.torrent$/i, "") || "Torrent";
         return {
           id,
