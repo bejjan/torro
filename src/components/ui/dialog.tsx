@@ -18,7 +18,7 @@ export const LARGE_DIALOG_FRAME = cn(
 
 export const LARGE_DIALOG_CLASS = cn(
   LARGE_DIALOG_FRAME,
-  "h-[min(40rem,calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]"
+  "h-[min(44rem,calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]"
 )
 
 export const INSPECTOR_DIALOG_CLASS = cn(
@@ -84,7 +84,8 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
+                // Centered on the title: titles start 16px down and are 16px tall, the button is 28px.
+                className="absolute top-2.5 right-2.5"
                 size="icon-sm"
               />
             }

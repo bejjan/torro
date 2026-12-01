@@ -1,6 +1,6 @@
 {
   "name": "torro",
-  "version": "0.1.0",
+  "version": "0.4.1",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "Modern web UI for Deluge, Transmission, and qBittorrent",

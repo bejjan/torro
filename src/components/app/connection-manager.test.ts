@@ -44,7 +44,10 @@ assert.match(source, /onConnectFailed\?\.\(\)/);
 assert.match(source, /export function ConnectionManagerDialog/);
 assert.match(source, /className=\{LARGE_DIALOG_FRAME\}/);
 assert.match(source, /<DialogTitleBar>Connection Manager<\/DialogTitleBar>/);
-assert.match(source, /min-h-0 flex-1 overflow-y-auto/);
+assert.match(source, /<div className="min-h-0 flex-1 overflow-y-auto">\{hostTable\}<\/div>/);
+// No box in a box: in the dialog the host table has no border of its own and runs edge to edge.
+assert.match(source, /const flush = onClose != null;/);
+assert.match(source, /cn\("overflow-x-auto", !flush && "rounded-lg border"\)/);
 assert.match(source, /<DialogActionBar[^>]*>\s*\{addHostButton\}\s*<Button variant="outline" onClick=\{onClose\}>\s*Close/);
 // Opening the dialog focuses the popup, not "Add host".
 assert.match(source, /initialFocus=\{popupRef\}/);
@@ -63,7 +66,8 @@ assert.match(shell, /<ConnectionManagerDialog/);
 assert.doesNotMatch(shell, /<ConnectionManager\s/);
 
 const bars = readFileSync(join(dir, "dialog-bars.tsx"), "utf8");
-assert.match(bars, /shrink-0 border-b p-3 sm:p-4/);
+// 16px above the title at every width, so the dialog's close button sits centred on it.
+assert.match(bars, /shrink-0 border-b px-3 py-4 sm:px-4/);
 assert.match(bars, /m-0 shrink-0 rounded-none p-3 sm:p-4/);
 const prefs = readFileSync(join(dir, "preferences-dialog.tsx"), "utf8");
 assert.match(prefs, /<DialogTitleBar>Preferences<\/DialogTitleBar>/);

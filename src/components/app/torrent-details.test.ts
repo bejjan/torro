@@ -227,7 +227,8 @@ assert.doesNotMatch(options, /grid-cols-\[minmax\(0,1fr\)_auto\]/);
 assert.match(options, /optionLimitInput\(torrent\.max_download_speed\)/);
 assert.match(options, /optionLimitInput\(torrent\.max_upload_speed\)/);
 assert.doesNotMatch(options, /String\(torrent\.max_(download|upload)_speed\)/);
-assert.match(options, /suffix && value\.trim\(\) \? \(\s*<span className="pointer-events-none absolute inset-y-0 right-2\.5/);
+// Units sit inside the field through the shared UnitInput, as in Preferences and the add dialog.
+assert.match(options, /<UnitInput\s+id=\{id\}\s+unit=\{suffix\}/);
 assert.doesNotMatch(options, /w-10 shrink-0 text-xs text-muted-foreground/);
 assert.match(options, /optionLimitInput\(torrent\.max_connections\)/);
 assert.match(options, /optionLimitInput\(torrent\.max_upload_slots\)/);

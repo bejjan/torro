@@ -3,8 +3,8 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { LocationInput } from "@/components/app/location-input";
+import { UnitInput } from "@/components/app/unit-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLocationHistory } from "@/hooks/use-location-history";
@@ -226,23 +226,18 @@ function NumInput({
   "aria-label"?: string;
 }) {
   return (
-    <div className={cn("relative w-full min-w-0 max-w-40", className)}>
-      <Input
-        id={id}
-        value={value}
-        aria-label={ariaLabel}
-        title={unlimited ? "Leave empty for unlimited" : undefined}
-        placeholder={unlimited ? "Unlimited" : undefined}
-        disabled={disabled}
-        inputMode="decimal"
-        onChange={(e) => onChange(e.target.value)}
-        className={cn("h-7 w-full min-w-0 tabular", suffix && "pr-12")}
-      />
-      {suffix && value.trim() ? (
-        <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground">
-          {suffix}
-        </span>
-      ) : null}
-    </div>
+    <UnitInput
+      id={id}
+      unit={suffix}
+      value={value}
+      aria-label={ariaLabel}
+      title={unlimited ? "Leave empty for unlimited" : undefined}
+      placeholder={unlimited ? "Unlimited" : undefined}
+      disabled={disabled}
+      inputMode="decimal"
+      onChange={(e) => onChange(e.target.value)}
+      className={cn("w-full max-w-40", className)}
+      inputClassName="h-7"
+    />
   );
 }

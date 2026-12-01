@@ -475,7 +475,7 @@ function FilterButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-sm transition-colors",
+        "flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-sm",
         active
           ? "bg-sidebar-foreground/6 font-medium text-sidebar-foreground"
           : "hover:bg-sidebar-accent/60"
