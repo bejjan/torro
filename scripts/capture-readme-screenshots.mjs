@@ -52,8 +52,9 @@ await page.addStyleTag({
 
 // Sign-in screen, then into the sample demo. A fresh browser context is never signed in.
 await page.locator("#daemon-password").waitFor();
-await page.waitForTimeout(400);
-await shot("sign-in.png", { clip: { x: 480, y: 190, width: 480, height: 530 } });
+// The whole split screen, once the illustration's first slide (the torro logo) has flipped in.
+await page.waitForTimeout(2500);
+await shot("sign-in.png");
 
 await page.getByRole("button", { name: "Demo mode" }).click();
 await page.getByText("Sample library").click();
