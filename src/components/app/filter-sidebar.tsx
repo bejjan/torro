@@ -433,7 +433,7 @@ function FilterGroup({
           aria-expanded={!collapsed}
           aria-controls={panelId}
           onClick={onToggle}
-          className="flex w-full items-center gap-1 rounded-md px-1 py-0.5 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex w-full items-center gap-1 rounded-md px-1 py-0.5 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase hover:bg-sidebar-accent/60 dark:hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           {collapsed ? (
             <ChevronRight className="size-3 shrink-0" aria-hidden />
@@ -478,7 +478,8 @@ function FilterButton({
         "flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-sm",
         active
           ? "bg-sidebar-foreground/6 font-medium text-sidebar-foreground"
-          : "hover:bg-sidebar-accent/60"
+          // A touch darker in dark mode: 50% rather than 60% of the light accent.
+          : "hover:bg-sidebar-accent/60 dark:hover:bg-sidebar-accent/50"
       )}
     >
       <span className="flex min-w-0 items-center gap-1.5">

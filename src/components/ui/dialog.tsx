@@ -72,7 +72,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-h-[calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-h-[calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 dark:ring-border outline-none sm:max-w-sm",
           className
         )}
         {...props}

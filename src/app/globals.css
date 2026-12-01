@@ -130,6 +130,8 @@
   --sidebar-primary-foreground: oklch(0.99 0.005 255);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
+  /* Opaque dialog and popover lines: translucent ones brighten where they stack. */
+  --popover-border: oklch(0.29 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.623 0.185 258);
   --downloading: oklch(0.72 0.14 245);
@@ -233,4 +235,19 @@ mark.search-hit {
 }
 .row-resize-handle[data-active]::before {
   opacity: 0.8;
+}
+
+/*
+ * Dark mode: dialogs and popovers draw their outline and inner dividers in one opaque
+ * gray (the shade white at 10% gives on the popover surface), so where a divider meets
+ * the outline the two lines do not add up to a brighter one.
+ */
+.dark
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="popover-content"],
+    [data-slot="torrent-hover-card"]
+  ) {
+  --border: var(--popover-border);
 }
