@@ -8,8 +8,8 @@
 export type BrowserEnv = {
   isSecureContext?: boolean;
   showDirectoryPicker?: unknown;
+  launchQueue?: unknown;
   navigator?: {
-    registerProtocolHandler?: unknown;
     userAgent?: string;
     maxTouchPoints?: number;
     userAgentData?: { mobile?: boolean };
@@ -28,10 +28,15 @@ export function isMobileDevice(env: BrowserEnv): boolean {
   return false;
 }
 
-/** `navigator.registerProtocolHandler` exists and the page is a secure context. */
-export function supportsMagnetHandler(env: BrowserEnv | undefined): boolean {
+/**
+ * torro can be installed as an app that opens .torrent files and magnet links:
+ * the browser has a launch queue (Chromium on desktop), the page is a secure
+ * context, and this is not a phone or tablet.
+ */
+export function supportsAppInstall(env: BrowserEnv | undefined): boolean {
   if (!env?.isSecureContext) return false;
-  return typeof env.navigator?.registerProtocolHandler === "function";
+  if (env.launchQueue == null) return false;
+  return !isMobileDevice(env);
 }
 
 /** `showDirectoryPicker` exists, the page is a secure context, and this is not a phone or tablet. */

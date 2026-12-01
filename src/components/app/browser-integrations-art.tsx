@@ -91,32 +91,35 @@ export function ArtPanel({ children, className }: { children: ReactNode; classNa
 
 const SVG_CLASS = "block h-auto w-full select-none font-sans";
 
-/** A web page with a magnet link; the pointer clicks it; it lands in torro's Add dialog. */
-export function MagnetArt() {
+/**
+ * The installed app: a .torrent in the browser's download list is clicked and
+ * opens in torro's own window (no address bar), which sits in the Dock.
+ */
+export function AppArt() {
   return (
     <svg viewBox={VIEW_BOX} className={SVG_CLASS} role="presentation">
-      {/* The web page. */}
+      {/* The browser's download list. */}
       <g>
-        <rect x="18" y="26" width="156" height="118" rx="10" className="fill-card stroke-border" />
-        <circle cx="31" cy="38" r="2.5" className="fill-muted-foreground/30" />
-        <circle cx="39" cy="38" r="2.5" className="fill-muted-foreground/30" />
-        <circle cx="47" cy="38" r="2.5" className="fill-muted-foreground/30" />
-        <rect x="58" y="33" width="104" height="10" rx="5" className="fill-muted" />
-        <line x1="18" x2="174" y1="50" y2="50" className="stroke-border" />
-        <rect x="30" y="60" width="92" height="6" rx="3" className="fill-foreground/15" />
-        <rect x="30" y="72" width="128" height="5" rx="2.5" className="fill-muted" />
-        <rect x="30" y="81" width="110" height="5" rx="2.5" className="fill-muted" />
-        <rect x="30" y="94" width="122" height="22" rx="6" className="fill-primary/10 stroke-primary/40" />
-        <rect x="30" y="94" width="122" height="22" rx="6" className={cn("fill-primary/20", styles.press)} />
-        <MagnetGlyph x={37} y={99} size={12} className="stroke-primary" />
-        <text x="54" y="108.5" className="fill-primary font-mono" fontSize="8.5">
-          magnet:?xt=urn:btih:…
+        <rect x="18" y="30" width="152" height="104" rx="10" className="fill-card stroke-border" />
+        <text x="30" y="47" className="fill-muted-foreground" fontSize="8.5" fontWeight="600">
+          Recent downloads
         </text>
-        <rect x="30" y="124" width="72" height="5" rx="2.5" className="fill-muted" />
-        {/* The pointer. */}
+        <line x1="18" x2="170" y1="55" y2="55" className="stroke-border" />
+        <rect x="24" y="61" width="140" height="30" rx="6" className="fill-primary/10" />
+        <rect x="24" y="61" width="140" height="30" rx="6" className={cn("fill-primary/15", styles.press)} />
+        <FileGlyph x={31} y={69} size={14} className="stroke-primary" />
+        <text x="51" y="74" className="fill-foreground" fontSize="8.5" fontWeight="500">
+          ubuntu-24.04.torrent
+        </text>
+        <text x="51" y="84.5" className="fill-muted-foreground" fontSize="7">
+          82 KB · Done
+        </text>
+        <FileGlyph x={31} y={102} size={14} className="stroke-muted-foreground/60" />
+        <rect x="51" y="104" width="70" height="5" rx="2.5" className="fill-muted-foreground/30" />
+        <rect x="51" y="113" width="40" height="4" rx="2" className="fill-muted-foreground/20" />
         <g className={styles.pointer}>
           <path
-            d="M118 104 L118 122 L122.5 117.5 L126 125 L129 123.6 L125.6 116.4 L131.5 116.2 Z"
+            d="M132 72 L132 90 L136.5 85.5 L140 93 L143 91.6 L139.6 84.4 L145.5 84.2 Z"
             className="fill-foreground stroke-card"
             strokeWidth="1.2"
             strokeLinejoin="round"
@@ -124,33 +127,48 @@ export function MagnetArt() {
         </g>
       </g>
 
-      {/* From the page to torro. */}
-      <path d="M180 100 C 190 100, 192 86, 202 86" className={cn("fill-none stroke-primary", styles.flow)} strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M198 82 L203 86 L198 90" className="fill-none stroke-primary" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Into torro. */}
+      <path d="M176 82 C 186 82, 190 68, 201 68" className={cn("fill-none stroke-primary", styles.flow)} strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M197 64 L202 68 L197 72" className="fill-none stroke-primary" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
 
-      {/* torro's Add dialog. */}
+      {/* torro's own window: traffic lights and a title, no address bar. */}
       <g>
-        <rect x="208" y="18" width="134" height="132" rx="10" className="fill-card stroke-border" />
-        <TorroMark x={218} y={28} size={14} />
-        <text x="238" y="38.5" className="fill-foreground" fontSize="9" fontWeight="600">
+        <rect x="208" y="12" width="134" height="112" rx="10" className="fill-card stroke-border" />
+        <circle cx="219" cy="23" r="2.6" fill="#ff5f57" />
+        <circle cx="227" cy="23" r="2.6" fill="#febc2e" />
+        <circle cx="235" cy="23" r="2.6" fill="#28c840" />
+        <TorroMark x={262} y={17.5} size={11} />
+        <text x="277" y="26" className="fill-foreground" fontSize="8.5" fontWeight="600">
+          torro
+        </text>
+        <line x1="208" x2="342" y1="33" y2="33" className="stroke-border" />
+        <text x="217" y="47" className="fill-foreground" fontSize="8" fontWeight="600">
           Add torrents
         </text>
-        <line x1="208" x2="342" y1="50" y2="50" className="stroke-border" />
         <g className={styles.arrive}>
-          <rect x="216" y="58" width="118" height="28" rx="6" className="fill-primary/10" />
-          <rect x="222" y="67" width="10" height="10" rx="2.5" className="fill-primary" />
-          <path d="M224.5 72 L226.5 74 L229.8 70" className="fill-none stroke-primary-foreground" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="238" y="64" width="70" height="6" rx="3" className="fill-foreground/60" />
-          <MagnetGlyph x={238} y={74} size={7} className="stroke-muted-foreground" />
-          <rect x="248" y="75.5" width="34" height="4" rx="2" className="fill-muted-foreground/40" />
+          <rect x="216" y="53" width="118" height="26" rx="6" className="fill-primary/10" />
+          <rect x="222" y="61" width="10" height="10" rx="2.5" className="fill-primary" />
+          <path d="M224.5 66 L226.5 68 L229.8 64" className="fill-none stroke-primary-foreground" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="238" y="65" className="fill-foreground" fontSize="7.5" fontWeight="500">
+            ubuntu-24.04
+          </text>
+          <rect x="238" y="69.5" width="36" height="4" rx="2" className="fill-muted-foreground/40" />
         </g>
-        <rect x="216" y="96" width="118" height="16" rx="4" className="fill-none stroke-border" />
-        <rect x="222" y="102" width="58" height="4" rx="2" className="fill-muted-foreground/40" />
-        <rect x="248" y="124" width="40" height="16" rx="5" className="fill-none stroke-border" />
-        <rect x="294" y="124" width="40" height="16" rx="5" className="fill-primary" />
-        <text x="314" y="134.8" textAnchor="middle" className="fill-primary-foreground" fontSize="8" fontWeight="600">
+        <rect x="216" y="86" width="118" height="12" rx="4" className="fill-none stroke-border" />
+        <rect x="294" y="104" width="40" height="14" rx="5" className="fill-primary" />
+        <text x="314" y="113.6" textAnchor="middle" className="fill-primary-foreground" fontSize="7.5" fontWeight="600">
           Add
         </text>
+      </g>
+
+      {/* The Dock, with torro running. */}
+      <g>
+        <rect x="224" y="132" width="102" height="28" rx="9" className="fill-card/80 stroke-border" />
+        <rect x="232" y="137" width="16" height="16" rx="4.5" className="fill-muted-foreground/25" />
+        <rect x="254" y="137" width="16" height="16" rx="4.5" className="fill-muted-foreground/25" />
+        <TorroMark x={276} y={137} size={16} />
+        <circle cx="284" cy="156.5" r="1.3" className="fill-foreground/60" />
+        <rect x="298" y="137" width="16" height="16" rx="4.5" className="fill-muted-foreground/25" />
       </g>
     </svg>
   );

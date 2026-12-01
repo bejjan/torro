@@ -52,10 +52,12 @@ for (const file of ["preferences-dialog.tsx", "transmission-preferences.tsx", "q
 // The wizard: one step per supported feature, art for each, and Settings can reopen it.
 {
   const wizard = read("browser-integrations.tsx");
-  assert.match(wizard, /if \(magnetSupported\) steps\.push\("magnet"\);\s*if \(watch\.supported\) steps\.push\("folder"\);/);
-  assert.match(wizard, /step === "magnet" \? <MagnetArt \/> : <FolderArt \/>/);
+  assert.match(wizard, /if \(offerApp\) steps\.push\("app"\);\s*if \(watch\.supported\) steps\.push\("folder"\);/);
+  assert.match(wizard, /const offerApp = app\.supported && !app\.asApp;/);
+  assert.match(wizard, /step === "app" \? <AppArt \/> : <FolderArt \/>/);
   assert.match(wizard, /onClick=\{showBrowserSetup\}/);
-  assert.match(wizard, /href=\{MAGNET_TEST_LINK\}/);
+  // The browser-tab magnet registration is gone; the installed app handles magnet links.
+  assert.doesNotMatch(wizard, /registerMagnetHandler|registerProtocolHandler/);
 }
 
 // The art moves only without reduced motion.

@@ -1,41 +1,14 @@
 import { isMagnetUri } from "@/lib/deluge/files-tree";
-import {
-  readLocalStorage,
-  readSessionStorage,
-  removeSessionStorage,
-  storageKey,
-  writeLocalStorage,
-  writeSessionStorage,
-} from "@/lib/storage";
-import { browserEnv, supportsMagnetHandler } from "./support";
-
-/** The query parameter the registered handler opens torro with: `/?magnet=<link>`. */
-export const MAGNET_QUERY_PARAM = "magnet";
+import { readSessionStorage, removeSessionStorage, storageKey, writeSessionStorage } from "@/lib/storage";
 
 /**
- * Set once the user has been asked to register torro for magnet links. Browsers
- * can't say whether a handler is registered, so this is all torro knows.
+ * The query parameter torro is opened with for a magnet link: `/?magnet=<link>`.
+ * The installed app registers it (`protocol_handlers` in `app/manifest.ts`).
  */
-export const MAGNET_HANDLER_ASKED_KEY = storageKey("magnet-handler-asked");
+export const MAGNET_QUERY_PARAM = "magnet";
 
 /** A magnet link torro was opened with, kept across sign-in (session storage, this tab only). */
 export const PENDING_MAGNET_KEY = storageKey("pending-magnet");
-
-/**
- * A harmless link to check the registration with: when torro is the handler,
- * it opens torro with this in the Add dialog (and nothing is added unless the
- * user clicks Add). The hash is all zeros, so no real torrent matches.
- */
-export const MAGNET_TEST_LINK =
-  "magnet:?xt=urn:btih:0000000000000000000000000000000000000000&dn=torro+test+link";
-
-/**
- * The handler URL: this page with `?magnet=%s`. The browser fills in the link,
- * percent-encoded. Same origin as the page, as `registerProtocolHandler` requires.
- */
-export function magnetHandlerUrl(location: { origin: string; pathname: string }): string {
-  return `${location.origin}${location.pathname}?${MAGNET_QUERY_PARAM}=%s`;
-}
 
 /**
  * The magnet link in a query string, or null. Only `magnet:` links count, so a
@@ -53,25 +26,6 @@ export function urlWithoutMagnet(href: string): string {
   const url = new URL(href);
   url.searchParams.delete(MAGNET_QUERY_PARAM);
   return `${url.pathname}${url.search}${url.hash}`;
-}
-
-/**
- * Ask the browser to open magnet links here. Call only from a click: browsers
- * ignore the request otherwise. Returns false where the API is missing or throws.
- */
-export function registerMagnetHandler(): boolean {
-  if (!supportsMagnetHandler(browserEnv())) return false;
-  writeLocalStorage(MAGNET_HANDLER_ASKED_KEY, "1");
-  try {
-    navigator.registerProtocolHandler("magnet", magnetHandlerUrl(window.location));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function wasMagnetHandlerAsked(): boolean {
-  return readLocalStorage(MAGNET_HANDLER_ASKED_KEY) === "1";
 }
 
 /**

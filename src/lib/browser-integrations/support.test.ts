@@ -1,18 +1,12 @@
 import assert from "node:assert/strict";
-import {
-  magnetFromSearch,
-  magnetHandlerUrl,
-  MAGNET_HANDLER_ASKED_KEY,
-  PENDING_MAGNET_KEY,
-  urlWithoutMagnet,
-} from "./magnet-handler";
+import { magnetFromSearch, PENDING_MAGNET_KEY, urlWithoutMagnet } from "./magnet-handler";
 import {
   INTEGRATIONS_PROMPT_KEY,
   WATCH_FOLDER_ENABLED_KEY,
   WATCH_FOLDER_SEEN_KEY,
   shouldOfferIntegrations,
 } from "./prefs";
-import { isMobileDevice, supportsMagnetHandler, supportsWatchFolder, type BrowserEnv } from "./support";
+import { isMobileDevice, supportsAppInstall, supportsWatchFolder, type BrowserEnv } from "./support";
 
 const fn = () => {};
 const DESKTOP_CHROME =
@@ -25,14 +19,19 @@ const IPAD_SAFARI =
 const desktop: BrowserEnv = {
   isSecureContext: true,
   showDirectoryPicker: fn,
-  navigator: { registerProtocolHandler: fn, userAgent: DESKTOP_CHROME, maxTouchPoints: 0 },
+  launchQueue: {},
+  navigator: { userAgent: DESKTOP_CHROME, maxTouchPoints: 0 },
 };
 
-// Magnet links: the API and a secure context, nothing else.
-assert.equal(supportsMagnetHandler(desktop), true);
-assert.equal(supportsMagnetHandler({ ...desktop, isSecureContext: false }), false);
-assert.equal(supportsMagnetHandler({ ...desktop, navigator: { userAgent: DESKTOP_CHROME } }), false);
-assert.equal(supportsMagnetHandler(undefined), false);
+// Installing as an app: a launch queue, a secure context, and not a phone or tablet.
+assert.equal(supportsAppInstall(desktop), true);
+assert.equal(supportsAppInstall({ ...desktop, isSecureContext: false }), false);
+assert.equal(supportsAppInstall({ ...desktop, launchQueue: undefined }), false);
+assert.equal(
+  supportsAppInstall({ ...desktop, navigator: { ...desktop.navigator, userAgent: ANDROID_CHROME } }),
+  false
+);
+assert.equal(supportsAppInstall(undefined), false);
 
 // Watched folder: the picker, a secure context, and not a phone or tablet.
 assert.equal(supportsWatchFolder(desktop), true);
@@ -53,12 +52,6 @@ assert.equal(isMobileDevice({ navigator: { userAgent: IPAD_SAFARI, maxTouchPoint
 assert.equal(isMobileDevice({ navigator: { userAgent: IPAD_SAFARI, maxTouchPoints: 0 } }), false);
 assert.equal(isMobileDevice({}), false);
 
-// The handler URL is this page with ?magnet=%s.
-assert.equal(
-  magnetHandlerUrl({ origin: "https://nas.example:8088", pathname: "/" }),
-  "https://nas.example:8088/?magnet=%s"
-);
-
 // Reading the link: decoded, and only magnet: links.
 const link = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Ubuntu";
 assert.equal(magnetFromSearch(`?magnet=${encodeURIComponent(link)}`), link);
@@ -71,14 +64,13 @@ assert.equal(urlWithoutMagnet(`https://h/?magnet=${encodeURIComponent(link)}`), 
 assert.equal(urlWithoutMagnet(`https://h/app?x=1&magnet=abc#top`), "/app?x=1#top");
 
 // The one-time dialog: only when unseen and something is supported.
-assert.equal(shouldOfferIntegrations({ shownBefore: false, magnetSupported: true, watchFolderSupported: false }), true);
-assert.equal(shouldOfferIntegrations({ shownBefore: false, magnetSupported: false, watchFolderSupported: true }), true);
-assert.equal(shouldOfferIntegrations({ shownBefore: true, magnetSupported: true, watchFolderSupported: true }), false);
-assert.equal(shouldOfferIntegrations({ shownBefore: false, magnetSupported: false, watchFolderSupported: false }), false);
+assert.equal(shouldOfferIntegrations({ shownBefore: false, appInstallSupported: true, watchFolderSupported: false }), true);
+assert.equal(shouldOfferIntegrations({ shownBefore: false, appInstallSupported: false, watchFolderSupported: true }), true);
+assert.equal(shouldOfferIntegrations({ shownBefore: true, appInstallSupported: true, watchFolderSupported: true }), false);
+assert.equal(shouldOfferIntegrations({ shownBefore: false, appInstallSupported: false, watchFolderSupported: false }), false);
 
 // New keys use the torro prefix.
 for (const key of [
-  MAGNET_HANDLER_ASKED_KEY,
   PENDING_MAGNET_KEY,
   INTEGRATIONS_PROMPT_KEY,
   WATCH_FOLDER_ENABLED_KEY,

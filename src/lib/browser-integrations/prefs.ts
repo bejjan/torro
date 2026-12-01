@@ -23,11 +23,11 @@ export function markIntegrationsPromptShown(): void {
  */
 export function shouldOfferIntegrations(input: {
   shownBefore: boolean;
-  magnetSupported: boolean;
+  appInstallSupported: boolean;
   watchFolderSupported: boolean;
 }): boolean {
   if (input.shownBefore) return false;
-  return input.magnetSupported || input.watchFolderSupported;
+  return input.appInstallSupported || input.watchFolderSupported;
 }
 
 export function readWatchFolderEnabled(): boolean {

@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useReducer, useState, type ReactNode } from "react";
-import { Check, ExternalLink, FolderInput, Magnet } from "lucide-react";
-import { toast } from "sonner";
-import { ArtPanel, FolderArt, MagnetArt } from "@/components/app/browser-integrations-art";
+import { AppWindow, Check, Download, FolderInput, Magnet } from "lucide-react";
+import { AppArt, ArtPanel, FolderArt } from "@/components/app/browser-integrations-art";
 import { useWatchFolder, type WatchFolderApi } from "@/components/app/watch-folder";
 import { PrefRow, PrefSection, PrefSwitch } from "@/components/app/pref-ui";
 import { Button } from "@/components/ui/button";
@@ -16,16 +15,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  MAGNET_TEST_LINK,
-  registerMagnetHandler,
-  wasMagnetHandlerAsked,
-} from "@/lib/browser-integrations/magnet-handler";
-import {
   installPromptAvailable,
   promptInstall,
   runningAsApp,
   subscribeLaunchQueue,
-  supportsFileHandling,
   wasJustInstalled,
 } from "@/lib/browser-integrations/launch-queue";
 import {
@@ -33,12 +26,11 @@ import {
   shouldOfferIntegrations,
   wasIntegrationsPromptShown,
 } from "@/lib/browser-integrations/prefs";
-import { browserEnv, supportsMagnetHandler } from "@/lib/browser-integrations/support";
+import { browserEnv, supportsAppInstall } from "@/lib/browser-integrations/support";
 import { cn } from "@/lib/utils";
 
-const MAGNET_TITLE = "Open magnet links in torro";
-const MAGNET_TEXT =
-  "Click a magnet link on any site and it opens here, in the Add dialog, ready for you to check and add.";
+const APP_TITLE = "Install torro as an app";
+const APP_TEXT = "torro gets its own window, and your downloaded torrents open straight in it.";
 const WATCH_TITLE = "Watch a folder for .torrent files";
 const WATCH_TEXT =
   "Pick a folder you save .torrent files to. When a new one lands there, torro shows it in the sidebar with a blue dot, ready to add.";
@@ -48,40 +40,106 @@ const WATCH_TEXT =
  */
 const WATCH_HINT =
   "Browsers don’t allow the Downloads folder itself. Have the browser save downloads to a folder inside it (in Chrome: Settings → Downloads → Location), and pick that.";
-/** What a click on Set up does, since the browser does not tell torro. */
-const MAGNET_ASKED_TEXT =
-  "Your browser asks once, in a small prompt at the edge of the address bar that folds away after a few seconds. Allow it there. If nothing shows, reset this site’s permissions from the address bar and try again.";
 
-function useMagnetSupported() {
-  const [supported] = useState(() => supportsMagnetHandler(browserEnv()));
-  return supported;
+/** Finder and the Dock on a Mac; generic words elsewhere. */
+function platformWords() {
+  const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
+  return mac
+    ? {
+        files: "Finder",
+        dock: "the Dock",
+        makeDefault: "In Finder, choose Get Info on a .torrent file, pick torro under Open with, then Change All.",
+      }
+    : {
+        files: "your file manager",
+        dock: "the taskbar",
+        makeDefault: "In your file manager, open a .torrent file’s Open with menu, choose torro, and make it the default.",
+      };
 }
 
-function askForMagnetLinks(): boolean {
-  if (registerMagnetHandler()) return true;
-  toast.error("This browser would not register torro for magnet links");
-  return false;
+/** Install state, kept current with the browser's install events. */
+function useAppInstall() {
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeLaunchQueue(refresh), []);
+  const [supported] = useState(() => supportsAppInstall(browserEnv()));
+  const [asApp] = useState(runningAsApp);
+  return { supported, asApp, canInstall: installPromptAvailable(), justInstalled: wasJustInstalled() };
 }
 
-/** Opens torro in a new tab if it is the magnet handler; otherwise whatever the browser does with magnet links. */
-function MagnetTestLink({ className }: { className?: string }) {
+type AppInstall = ReturnType<typeof useAppInstall>;
+
+/** What an installed torro does, for the wizard's app step. */
+function AppBenefits() {
+  const words = platformWords();
+  const items: { icon: ReactNode; text: string }[] = [
+    {
+      icon: <Download />,
+      text: `Downloaded .torrent files open in torro: click one in Chrome’s downloads, or double-click it in ${words.files}.`,
+    },
+    { icon: <Magnet />, text: "Magnet links on other sites open in torro too." },
+    { icon: <AppWindow />, text: `Its own window and icon in ${words.dock}, apart from your browser tabs.` },
+  ];
   return (
-    <a
-      href={MAGNET_TEST_LINK}
-      target="_blank"
-      rel="noreferrer"
-      className={cn(
-        "inline-flex items-center gap-1 text-primary underline-offset-3 hover:underline focus-visible:underline focus-visible:outline-none",
-        className
-      )}
-    >
-      Try a test link
-      <ExternalLink className="size-3" aria-hidden />
-    </a>
+    <ul className="grid gap-2">
+      {items.map((item) => (
+        <li key={item.text} className="flex min-w-0 items-start gap-2.5 text-sm leading-snug">
+          <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary [&_svg]:size-3.5">
+            {item.icon}
+          </span>
+          <span className="min-w-0">{item.text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-type WizardStep = "magnet" | "folder";
+/** How to install: the browser's own Install dialog where it offers one, else where to find it. */
+function AppHowTo({ app }: { app: AppInstall }) {
+  const words = platformWords();
+  if (app.justInstalled) {
+    return (
+      <StepDone title="torro is installed">
+        Open it from {words.dock} or Launchpad. To open every .torrent file with torro: {words.makeDefault}
+      </StepDone>
+    );
+  }
+  return (
+    <div className="grid gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5">
+      <p className="text-xs font-medium text-muted-foreground">How to</p>
+      <ol className="grid gap-2 text-xs leading-relaxed text-muted-foreground">
+        <HowToStep n={1}>
+          {app.canInstall ? (
+            <span className="grid justify-items-start gap-1.5">
+              <span>Install torro. Chrome asks you to confirm.</span>
+              <Button size="sm" onClick={() => void promptInstall()}>
+                <AppWindow /> Install torro…
+              </Button>
+            </span>
+          ) : (
+            <>
+              In Chrome, click the install icon at the right end of the address bar, or open the ⋮ menu and choose
+              Cast, save and share → Install page as app. If torro is installed already, open it from {words.dock}.
+            </>
+          )}
+        </HowToStep>
+        <HowToStep n={2}>To open every .torrent file with torro: {words.makeDefault}</HowToStep>
+      </ol>
+    </div>
+  );
+}
+
+function HowToStep({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="flex min-w-0 items-start gap-2">
+      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-[10px] font-semibold text-foreground tabular-nums">
+        {n}
+      </span>
+      <span className="min-w-0">{children}</span>
+    </li>
+  );
+}
+
+type WizardStep = "app" | "folder";
 
 /** Fired by Settings to open the wizard again, from its first step. */
 const SHOW_SETUP_EVENT = "torro:show-browser-setup";
@@ -91,17 +149,19 @@ export function showBrowserSetup() {
 }
 
 /**
- * Asked once, after signing in: a short wizard with a step for opening magnet
- * links in torro and a step for watching a folder. Each step shows only where
+ * Asked once, after signing in: a short wizard with a step for installing torro
+ * as an app (which opens .torrent files and magnet links) and a step for
+ * watching a folder. Each step shows only where
  * this browser can do it; with neither, the wizard never opens. Closing it any
  * way (Not now, Done, Escape) is remembered.
  */
 export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
-  const magnetSupported = useMagnetSupported();
+  const app = useAppInstall();
   const watch = useWatchFolder();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
-  const [magnetAsked, setMagnetAsked] = useState(false);
+  // Already running as the app: nothing to install.
+  const offerApp = app.supported && !app.asApp;
   const watchReady = watch.status !== "loading";
 
   useEffect(() => {
@@ -109,7 +169,7 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
     if (
       shouldOfferIntegrations({
         shownBefore: wasIntegrationsPromptShown(),
-        magnetSupported,
+        appInstallSupported: offerApp,
         watchFolderSupported: watch.supported,
       })
     ) {
@@ -129,7 +189,7 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
   }, []);
 
   const steps: WizardStep[] = [];
-  if (magnetSupported) steps.push("magnet");
+  if (offerApp) steps.push("app");
   if (watch.supported) steps.push("folder");
   if (!steps.length) return null;
   const current = Math.min(index, steps.length - 1);
@@ -141,39 +201,36 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
     setOpen(false);
   };
   const folderChosen = watch.status !== "none" && watch.status !== "unsupported" && watch.status !== "loading";
-  const done = step === "magnet" ? magnetAsked : folderChosen;
+  const done = step === "app" ? app.justInstalled : folderChosen;
   const forward = () => (last ? close() : setIndex(current + 1));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
         showCloseButton={false}
-        className="gap-0 overflow-hidden p-0 sm:max-w-md"
+        className="grid-rows-[minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-md"
         data-slot="browser-integrations-dialog"
         data-step={step}
       >
-        <div key={step} className="grid min-w-0 gap-4 p-4 pb-5 duration-300 animate-in fade-in-0 slide-in-from-right-3">
-          <ArtPanel>{step === "magnet" ? <MagnetArt /> : <FolderArt />}</ArtPanel>
+        <div
+          key={step}
+          // A column whose parts keep their size, so a short window scrolls the step instead of squashing it.
+          className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto p-4 pb-5 duration-300 animate-in fade-in-0 slide-in-from-right-3 *:shrink-0"
+        >
+          <ArtPanel>{step === "app" ? <AppArt /> : <FolderArt />}</ArtPanel>
           <DialogHeader className="gap-1.5 px-0.5">
             <p className="text-xs font-medium text-muted-foreground">
               {steps.length > 1 ? `Browser setup · Step ${current + 1} of ${steps.length}` : "Browser setup"}
             </p>
-            <DialogTitle>{step === "magnet" ? MAGNET_TITLE : WATCH_TITLE}</DialogTitle>
-            <DialogDescription className="leading-relaxed">
-              {step === "magnet" ? MAGNET_TEXT : WATCH_TEXT}
-            </DialogDescription>
+            <DialogTitle>{step === "app" ? APP_TITLE : WATCH_TITLE}</DialogTitle>
+            <DialogDescription className="leading-relaxed">{step === "app" ? APP_TEXT : WATCH_TEXT}</DialogDescription>
           </DialogHeader>
-          <div className="min-w-0 px-0.5">
-            {step === "magnet" ? (
-              magnetAsked ? (
-                <StepDone title="Sent to your browser">
-                  {MAGNET_ASKED_TEXT} <MagnetTestLink />
-                </StepDone>
-              ) : (
-                <Button onClick={() => setMagnetAsked(askForMagnetLinks())}>
-                  <Magnet /> Set up magnet links…
-                </Button>
-              )
+          <div className="grid min-w-0 gap-4 px-0.5">
+            {step === "app" ? (
+              <>
+                <AppBenefits />
+                <AppHowTo app={app} />
+              </>
             ) : folderChosen ? (
               <StepDone title={`Watching “${watch.folderName ?? "your folder"}”`}>
                 New .torrent files saved there show up in the sidebar while torro is open.{" "}
@@ -250,26 +307,18 @@ function StepDots({ count, current }: { count: number; current: number }) {
   );
 }
 
-/** Install state for the "Open .torrent files" row, kept current with the browser's install events. */
-function useAppInstall() {
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => subscribeLaunchQueue(refresh), []);
-  const [supported] = useState(supportsFileHandling);
-  const [asApp] = useState(runningAsApp);
-  return { supported, asApp, canInstall: installPromptAvailable(), justInstalled: wasJustInstalled() };
-}
-
-function openFilesDescription(app: ReturnType<typeof useAppInstall>): string {
+function openFilesDescription(app: AppInstall): string {
+  const words = platformWords();
   if (app.asApp) {
-    return "torro opens .torrent files from Finder and from the browser’s downloads, and magnet links. To use it for every .torrent file, choose Get Info on one in Finder, pick torro under Open with, then Change All.";
+    return `torro opens .torrent files from ${words.files} and the browser’s downloads, and magnet links. To open every .torrent file with torro: ${words.makeDefault}`;
   }
   if (app.justInstalled) {
-    return "Installed. Open torro from its own window (in the Dock or Launchpad); .torrent files and magnet links then open in it.";
+    return `Installed. Open torro from ${words.dock}; .torrent files and magnet links then open in it.`;
   }
   if (app.canInstall) {
-    return "Install torro as an app. It can then open .torrent files from Finder and the browser’s downloads, and magnet links, without watching a folder.";
+    return "Install torro as an app. It then opens .torrent files from your downloads and magnet links, with no folder to watch.";
   }
-  return "Install torro as an app from the browser’s menu (in Chrome: Cast, save and share → Install page as app). If it’s already installed, open it from its own window.";
+  return `Install torro as an app (in Chrome: ⋮ menu → Cast, save and share → Install page as app). If it’s installed already, open it from ${words.dock}.`;
 }
 
 function folderDescription(watch: WatchFolderApi): string {
@@ -288,16 +337,14 @@ function folderDescription(watch: WatchFolderApi): string {
 }
 
 /**
- * Settings → Interface: register for magnet links again, and choose, change or
- * remove the watched folder or turn watching off. Shows only what this browser
+ * Settings → Interface: install torro as an app, choose, change or remove the
+ * watched folder or turn watching off, and open the setup wizard again. Shows only what this browser
  * supports, and nothing at all where it supports neither.
  */
 export function BrowserIntegrationsSettings() {
-  const magnetSupported = useMagnetSupported();
   const watch = useWatchFolder();
   const app = useAppInstall();
-  const [magnetAsked, setMagnetAsked] = useState(() => wasMagnetHandlerAsked());
-  if (!magnetSupported && !watch.supported && !app.supported) return null;
+  if (!watch.supported && !app.supported) return null;
 
   const hasFolder = watch.folderName != null && watch.status !== "none";
   return (
@@ -305,27 +352,6 @@ export function BrowserIntegrationsSettings() {
       title="Browser"
       description="Shortcuts for this browser only. Other browsers and devices keep their own."
     >
-      {magnetSupported ? (
-        <PrefRow
-          label="Magnet links"
-          description="Open magnet links from other sites in torro. Browsers don’t say whether this is already set up, so register again if links don’t open here."
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            {magnetAsked ? <MagnetTestLink className="text-sm" /> : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (!askForMagnetLinks()) return;
-                setMagnetAsked(true);
-                toast.message("Sent to your browser", { description: MAGNET_ASKED_TEXT });
-              }}
-            >
-              {magnetAsked ? "Register again…" : "Register…"}
-            </Button>
-          </div>
-        </PrefRow>
-      ) : null}
       {watch.supported ? (
         <>
           <PrefSwitch
@@ -375,7 +401,7 @@ export function BrowserIntegrationsSettings() {
           ) : null}
         </PrefRow>
       ) : null}
-      {magnetSupported || watch.supported ? (
+      {(app.supported && !app.asApp) || watch.supported ? (
         <PrefRow label="Setup guide" description="Walk through these again, one step at a time.">
           <Button size="sm" variant="ghost" onClick={showBrowserSetup}>
             Show setup again…

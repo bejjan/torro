@@ -107,11 +107,6 @@ export function subscribeLaunchQueue(listener: () => void): () => void {
   };
 }
 
-/** Whether this browser can open files with an installed web app (Chromium on desktop). */
-export function supportsFileHandling(): boolean {
-  return typeof window !== "undefined" && "launchQueue" in window && window.isSecureContext;
-}
-
 /** torro is running as the installed app (its own window), not in a browser tab. */
 export function runningAsApp(): boolean {
   if (typeof window === "undefined") return false;
