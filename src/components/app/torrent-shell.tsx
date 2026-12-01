@@ -156,6 +156,7 @@ import {
   writeDocumentTitleIfChanged,
   type SessionRates,
 } from "@/lib/deluge/web-config";
+import { hasLaunched, subscribeLaunchQueue, takeLaunched } from "@/lib/browser-integrations/launch-queue";
 import { hasPendingMagnet, takePendingMagnet } from "@/lib/browser-integrations/magnet-handler";
 import { cn } from "@/lib/utils";
 
@@ -772,14 +773,22 @@ export function TorrentShell({
   );
 
   const firstUpdateDone = !loading && ui != null;
-  /** Opened from a magnet link: the Add dialog comes first, the one-time integrations offer waits. */
-  const [openedWithMagnet] = useState(hasPendingMagnet);
+  /** Opened with a magnet link or a file: the Add dialog comes first, the one-time integrations offer waits. */
+  const [openedWithMagnet] = useState(() => hasPendingMagnet() || hasLaunched());
   // A magnet link torro was opened with goes into the Add dialog once the list is
   // in, so the dialog has its defaults; it is never added without the user's click.
   useEffect(() => {
     if (!firstUpdateDone) return;
     const link = takePendingMagnet();
     if (link) addSourcesRef.current?.addMagnets(link);
+    // The installed app: .torrent files and magnet links it was opened with, now and later.
+    const addLaunched = () => {
+      const launched = takeLaunched();
+      if (launched.files.length) addSourcesRef.current?.addFiles(launched.files);
+      if (launched.magnets.length) addSourcesRef.current?.addMagnets(launched.magnets.join("\n"));
+    };
+    addLaunched();
+    return subscribeLaunchQueue(addLaunched);
   }, [firstUpdateDone]);
 
   /** New files from the watched folder: into the Add dialog, as if picked. */

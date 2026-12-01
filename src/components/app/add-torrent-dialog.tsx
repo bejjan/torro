@@ -577,27 +577,27 @@ export function AddTorrentDialog({
     const invalid = lines.length - valid.length;
     if (!valid.length) return "Paste a magnet URI starting with magnet:?xt=urn:btih:";
     const gen = sessionGen.current;
+    // Built here, not inside the setQueue updater: React may run an updater later,
+    // and what was created is needed right away (a call from outside the dialog).
     const created: PendingAdd[] = [];
     const skipped: string[] = [];
-    setQueue((prev) => {
-      const next = [...prev];
-      for (const line of valid) {
-        const hash = parseMagnetInfoHash(line);
-        if (hash && findDuplicate(next, hash)) {
-          skipped.push(line);
-          continue;
-        }
-        const pending = createPendingAdd("magnet", hash || "Magnet download", defaults, {
-          source: line,
-          path: line,
-          infoHash: hash,
-          status: "loading",
-        });
-        created.push(pending);
-        next.push(pending);
+    const known = [...queue];
+    for (const line of valid) {
+      const hash = parseMagnetInfoHash(line);
+      if (hash && findDuplicate(known, hash)) {
+        skipped.push(line);
+        continue;
       }
-      return next;
-    });
+      const pending = createPendingAdd("magnet", hash || "Magnet download", defaults, {
+        source: line,
+        path: line,
+        infoHash: hash,
+        status: "loading",
+      });
+      created.push(pending);
+      known.push(pending);
+    }
+    if (created.length) setQueue((prev) => [...prev, ...created]);
     if (created.length) {
       selectNewItems(created);
       setError(null);

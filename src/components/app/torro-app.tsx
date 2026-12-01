@@ -6,6 +6,7 @@ import { getStoredClientKind, rpc } from "@/lib/deluge/client";
 import { LoginScreen } from "@/components/app/login-screen";
 import { ConnectionManager } from "@/components/app/connection-manager";
 import { TorrentShell } from "@/components/app/torrent-shell";
+import { startLaunchQueue } from "@/lib/browser-integrations/launch-queue";
 import { stashMagnetFromLocation } from "@/lib/browser-integrations/magnet-handler";
 
 type Phase = "boot" | "login" | "hosts" | "main";
@@ -35,6 +36,8 @@ export function TorroApp() {
     // A magnet link torro was opened with waits in session storage until the
     // shell is up, so it survives signing in; the address bar is cleared now.
     stashMagnetFromLocation();
+    // Installed as an app, torro is also opened with .torrent files and magnet links.
+    startLaunchQueue();
     void advance();
   }, [advance]);
 

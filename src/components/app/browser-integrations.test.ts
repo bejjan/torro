@@ -26,7 +26,7 @@ const read = (name: string) => readFileSync(join(here, name), "utf8");
 
 // The magnet link is taken from the address bar by the app root, not the sign-in screen.
 {
-  assert.match(read("torro-app.tsx"), /stashMagnetFromLocation\(\);\s*void advance\(\);/);
+  assert.match(read("torro-app.tsx"), /stashMagnetFromLocation\(\);[\s\S]*?startLaunchQueue\(\);\s*void advance\(\);/);
   assert.doesNotMatch(read("login-screen.tsx"), /magnet/i);
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { Check, ExternalLink, FolderInput, Magnet } from "lucide-react";
 import { toast } from "sonner";
 import { ArtPanel, FolderArt, MagnetArt } from "@/components/app/browser-integrations-art";
@@ -21,6 +21,14 @@ import {
   wasMagnetHandlerAsked,
 } from "@/lib/browser-integrations/magnet-handler";
 import {
+  installPromptAvailable,
+  promptInstall,
+  runningAsApp,
+  subscribeLaunchQueue,
+  supportsFileHandling,
+  wasJustInstalled,
+} from "@/lib/browser-integrations/launch-queue";
+import {
   markIntegrationsPromptShown,
   shouldOfferIntegrations,
   wasIntegrationsPromptShown,
@@ -38,7 +46,8 @@ const WATCH_TEXT =
  * Chromium won't hand a page the Downloads folder itself (or the home folder):
  * "contains system files". A folder inside it is fine.
  */
-const WATCH_HINT = "Browsers don’t allow the Downloads folder itself. Make a folder inside it, such as Torrents, and pick that.";
+const WATCH_HINT =
+  "Browsers don’t allow the Downloads folder itself. Have the browser save downloads to a folder inside it (in Chrome: Settings → Downloads → Location), and pick that.";
 /** What a click on Set up does, since the browser does not tell torro. */
 const MAGNET_ASKED_TEXT =
   "Your browser asks once, in a small prompt at the edge of the address bar that folds away after a few seconds. Allow it there. If nothing shows, reset this site’s permissions from the address bar and try again.";
@@ -241,6 +250,28 @@ function StepDots({ count, current }: { count: number; current: number }) {
   );
 }
 
+/** Install state for the "Open .torrent files" row, kept current with the browser's install events. */
+function useAppInstall() {
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeLaunchQueue(refresh), []);
+  const [supported] = useState(supportsFileHandling);
+  const [asApp] = useState(runningAsApp);
+  return { supported, asApp, canInstall: installPromptAvailable(), justInstalled: wasJustInstalled() };
+}
+
+function openFilesDescription(app: ReturnType<typeof useAppInstall>): string {
+  if (app.asApp) {
+    return "torro opens .torrent files from Finder and from the browser’s downloads, and magnet links. To use it for every .torrent file, choose Get Info on one in Finder, pick torro under Open with, then Change All.";
+  }
+  if (app.justInstalled) {
+    return "Installed. Open torro from its own window (in the Dock or Launchpad); .torrent files and magnet links then open in it.";
+  }
+  if (app.canInstall) {
+    return "Install torro as an app. It can then open .torrent files from Finder and the browser’s downloads, and magnet links, without watching a folder.";
+  }
+  return "Install torro as an app from the browser’s menu (in Chrome: Cast, save and share → Install page as app). If it’s already installed, open it from its own window.";
+}
+
 function folderDescription(watch: WatchFolderApi): string {
   switch (watch.status) {
     case "watching":
@@ -264,8 +295,9 @@ function folderDescription(watch: WatchFolderApi): string {
 export function BrowserIntegrationsSettings() {
   const magnetSupported = useMagnetSupported();
   const watch = useWatchFolder();
+  const app = useAppInstall();
   const [magnetAsked, setMagnetAsked] = useState(() => wasMagnetHandlerAsked());
-  if (!magnetSupported && !watch.supported) return null;
+  if (!magnetSupported && !watch.supported && !app.supported) return null;
 
   const hasFolder = watch.folderName != null && watch.status !== "none";
   return (
@@ -328,11 +360,28 @@ export function BrowserIntegrationsSettings() {
           </PrefRow>
         </>
       ) : null}
-      <PrefRow label="Setup guide" description="Walk through these again, one step at a time.">
-        <Button size="sm" variant="ghost" onClick={showBrowserSetup}>
-          Show setup again…
-        </Button>
-      </PrefRow>
+      {app.supported ? (
+        <PrefRow label="Open .torrent files with torro" description={openFilesDescription(app)}>
+          {app.canInstall && !app.asApp ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void promptInstall();
+              }}
+            >
+              Install torro…
+            </Button>
+          ) : null}
+        </PrefRow>
+      ) : null}
+      {magnetSupported || watch.supported ? (
+        <PrefRow label="Setup guide" description="Walk through these again, one step at a time.">
+          <Button size="sm" variant="ghost" onClick={showBrowserSetup}>
+            Show setup again…
+          </Button>
+        </PrefRow>
+      ) : null}
     </PrefSection>
   );
 }
