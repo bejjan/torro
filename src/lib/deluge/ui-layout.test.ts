@@ -162,14 +162,19 @@ assert.equal(parseStoredDetailsWidth("900", 1000), Math.round(1000 * DETAILS_MAX
   assert.match(shell, /saveDetailsDock/);
   assert.match(shell, /resizeDetailsWidth/);
   assert.match(shell, /width - dx/);
-  assert.match(shell, /edge=\{detailsDock === "right" \? "start" : "end"\}/);
-  assert.match(shell, /variant=\{detailsDock === "right" \? "sidebar" : "row"\}/);
+  assert.match(shell, /edge=\{paneDock === "right" \? "start" : "end"\}/);
+  assert.match(shell, /variant=\{paneDock === "right" \? "sidebar" : "row"\}/);
   assert.doesNotMatch(shell, /before:hidden/);
   assert.doesNotMatch(shell, /hover:bg-sidebar-border/);
-  assert.match(shell, /data-details-dock=\{detailsDock\}/);
+  assert.match(shell, /data-details-dock=\{paneDock\}/);
   assert.match(shell, /detailsDock === "right"/);
   assert.match(shell, /onDockChange=\{changeDetailsDock\}/);
-  assert.match(shell, /!mobile && primary/);
+  // The docked pane follows usePanePresence: it animates open and closed, staying mounted while it closes.
+  assert.match(shell, /!mobile && paneId/);
+  assert.match(shell, /usePanePresence\(\s*mobile \? null : primary,/);
+  // Docked right it overlays the list rather than taking its width.
+  assert.match(shell, /"absolute inset-y-0 right-0 z-30 border-l bg-background shadow-xl"/);
+  assert.match(shell, /className="relative flex min-h-0 min-w-0 flex-1 flex-col"/);
   assert.match(shell, /variant="panel"/);
   assert.match(shell, /<Dialog open=\{detailsOpen\}/);
   assert.match(shell, /variant="dialog"/);
@@ -218,5 +223,16 @@ assert.equal(resizedColumnWidth("name", 280, 50, 1133), 280, "past the maximum: 
 assert.equal(resizedColumnWidth("name", 280, 50, 280), 330);
 assert.equal(resizedColumnWidth("name", 280, -50), 230);
 assert.equal(resizedColumnWidth("size", 88, 12, 88), 100);
+
+// The docked pane slides (transform only, no size change, so nothing reflows) with an expo-out curve,
+// and slides out and back in when it moves between the bottom and the right.
+{
+  const hook = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../hooks/use-pane-presence.ts"), "utf8");
+  assert.match(hook, /PANE_EASING = "cubic-bezier\(0\.16, 1, 0\.3, 1\)"/);
+  assert.match(hook, /edge === "right" \? "translateX\(100%\)" : "translateY\(100%\)"/);
+  assert.doesNotMatch(hook, /\[axis\]|minHeight|minWidth/);
+  assert.match(hook, /if \(edge !== shownEdge && !redocking\)/);
+  assert.match(hook, /prefers-reduced-motion: reduce/);
+}
 
 console.log("ui-layout tests passed");
