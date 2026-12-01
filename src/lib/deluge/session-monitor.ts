@@ -221,3 +221,17 @@ export function sessionTransferTotals(
   }
   return { downloaded, uploaded };
 }
+
+/** How long ago sample `index` of `count` (one a second) was taken: "now" for the newest. */
+export function sparklineSampleAgeLabel(index: number, count: number): string {
+  if (index >= count - 1) return "now";
+  return sparklineLookbackLabel(count - index);
+}
+
+/** The y-axis values the activity panel's chart labels, by its height: room for each label first. */
+export function panelChartLabelTicks(niceMax: number, plotHeight: number): number[] {
+  if (!(niceMax > 0)) return [];
+  if (plotHeight >= 64) return [niceMax, niceMax / 2];
+  if (plotHeight >= 36) return [niceMax];
+  return [];
+}

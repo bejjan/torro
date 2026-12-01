@@ -79,7 +79,7 @@ export function QBittorrentPreferences({
       setCoreSaved(cloneConfig(core));
       setWebSaved(cloneConfig(web));
       onWebConfigChange?.(web);
-      toast.success("Preferences saved");
+      toast.success("Settings saved");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
     }

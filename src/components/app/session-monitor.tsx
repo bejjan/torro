@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Activity } from "lucide-react";
 import { formatBytes, formatRate } from "@/lib/deluge/format";
 import {
   formatConnectionCount,
+  panelChartLabelTicks,
+  sparklineSampleAgeLabel,
   sparklineCloserSeries,
   sparklineIsDrawable,
   sparklineLookbackLabel,
@@ -183,32 +185,20 @@ export function ActivityPanel({
       <div className="flex min-w-0 shrink-0 items-center gap-1.5 text-muted-foreground">
         <Activity className="size-3.5 shrink-0" aria-hidden />
         <span className="font-medium text-sidebar-foreground">Activity</span>
-        {layout.graph && drawable ? (
-          <span className="ml-auto tabular" title="Graph scale">
-            {formatRate(sparklineMax(samples))}
-          </span>
-        ) : !layout.details ? (
+        {!layout.details ? (
           <span className="ml-auto tabular" title="Connections">
             {connections == null ? "—" : formatConnectionCount(connections)}
           </span>
         ) : null}
       </div>
       {layout.graph ? (
-        <div className="relative min-h-6 min-w-0 flex-1">
-          {drawable ? (
-            <RateSparkline
-              samples={samples}
-              width={200}
-              height={60}
-              stretch
-              className="absolute inset-0 h-full w-full"
-            />
-          ) : (
-            <p className="absolute inset-0 flex items-center justify-center text-center text-muted-foreground">
-              No transfer activity
-            </p>
-          )}
-        </div>
+        drawable ? (
+          <PanelRateChart samples={samples} />
+        ) : (
+          <p className="flex min-h-6 min-w-0 flex-1 items-center justify-center text-center text-muted-foreground">
+            No transfer activity
+          </p>
+        )
       ) : null}
       <dl className="grid shrink-0 grid-cols-[1fr_auto] gap-x-3 gap-y-1">
         <StatRow
@@ -232,6 +222,104 @@ export function ActivityPanel({
         {layout.host ? <HostStatRows stats={stats} /> : null}
       </dl>
     </section>
+  );
+}
+
+/**
+ * The activity panel's graph: as tall as the panel leaves it, scaled to a round
+ * maximum, with its y labels inside the plot at the left edge (so the plot lines
+ * up with the rows below on both sides), and a hover readout of the sample under
+ * the pointer.
+ */
+function PanelRateChart({ samples }: { samples: readonly SessionRateSample[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [plotHeight, setPlotHeight] = useState(0);
+  const [hover, setHover] = useState<{ index: number; x: number; width: number } | null>(null);
+  const max = sparklineNiceMax(sparklineMax(samples));
+  const labels = panelChartLabelTicks(max, plotHeight);
+  const count = samples.length;
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setPlotHeight(entry.contentRect.height);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const t = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
+    const index = Math.round(t * (count - 1));
+    setHover({ index, x: (index / Math.max(1, count - 1)) * rect.width, width: rect.width });
+  }
+
+  const sample = hover ? samples[Math.min(hover.index, count - 1)] : undefined;
+  const dotTop = (value: number) => `${(1 - Math.min(1, Math.max(0, value) / max)) * 100}%`;
+
+  return (
+    <div
+      ref={ref}
+      className="relative min-h-6 min-w-0 flex-1 cursor-crosshair"
+      onPointerMove={onPointerMove}
+      onPointerLeave={() => setHover(null)}
+    >
+      {labels.map((tick) => {
+        const top = `${(1 - tick / max) * 100}%`;
+        return (
+          <div key={tick} aria-hidden>
+            <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-foreground/10" style={{ top }} />
+            <span
+              className="pointer-events-none absolute left-0 text-[10px] leading-none text-muted-foreground tabular"
+              style={{ top: `calc(${top} + 2px)` }}
+            >
+              {formatRate(tick)}
+            </span>
+          </div>
+        );
+      })}
+      <RateSparkline
+        samples={samples}
+        width={200}
+        height={60}
+        max={max}
+        stretch
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      />
+      {hover && sample ? (
+        <>
+          <div
+            className="pointer-events-none absolute inset-y-0 w-px bg-foreground/25"
+            style={{ left: hover.x }}
+            aria-hidden
+          />
+          {(["download", "upload"] as const).map((series) => (
+            <span
+              key={series}
+              className="pointer-events-none absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{ left: hover.x, top: dotTop(sample[series]), background: SERIES_META[series].color }}
+              aria-hidden
+            />
+          ))}
+          <div
+            role="status"
+            className="pointer-events-none absolute top-0 z-10 grid grid-cols-[auto_auto] gap-x-2 rounded-md bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background shadow-sm dark:bg-popover dark:text-popover-foreground dark:ring-1 dark:ring-foreground/10"
+            // Beside the hairline, on whichever side has room.
+            style={
+              hover.x > hover.width / 2 ? { right: hover.width - hover.x + 6 } : { left: hover.x + 6 }
+            }
+          >
+            <span className="col-span-2 font-medium">{sparklineSampleAgeLabel(hover.index, count)}</span>
+            <span>↓</span>
+            <span className="tabular text-right">{formatRate(sample.download)}</span>
+            <span>↑</span>
+            <span className="tabular text-right">{formatRate(sample.upload)}</span>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -259,7 +347,12 @@ function StatRow({
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={cn("tabular text-right text-foreground", valueClassName)}>{value}</dd>
+      <dd
+        // An empty value's dash is gray, never in the rate colors.
+        className={cn("tabular text-right text-foreground", valueClassName, value === "—" && "text-muted-foreground")}
+      >
+        {value}
+      </dd>
     </>
   );
 }
@@ -269,6 +362,7 @@ function RateSparkline({
   width,
   height,
   stretch = false,
+  max: maxOverride,
   className,
 }: {
   samples: readonly SessionRateSample[];
@@ -276,9 +370,11 @@ function RateSparkline({
   height: number;
   /** Fill the element's CSS size instead of `width`×`height`, keeping the lines 1.25px. */
   stretch?: boolean;
+  /** The value at the top edge; defaults to the largest sample. */
+  max?: number;
   className?: string;
 }) {
-  const max = sparklineMax(samples);
+  const max = maxOverride ?? sparklineMax(samples);
   const showDown = sparklineSeriesVisible(samples, "download");
   const showUp = sparklineSeriesVisible(samples, "upload");
   const down = showDown
@@ -538,7 +634,7 @@ function RateChart({
       {hover && hoverSample && hoverMeta ? (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-10 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-sm"
+          className="pointer-events-none absolute z-10 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-sm dark:bg-popover dark:text-popover-foreground dark:ring-1 dark:ring-foreground/10"
           style={{
             left: `${Math.min(88, Math.max(18, (hoverX / PANEL_GRAPH.width) * 100))}%`,
             top: `${(hoverY / PANEL_GRAPH.height) * 100}%`,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Bell, ChevronDown, ChevronRight, File, Link, Loader2, Magnet, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { FileKindIcon, FolderTreeIcon } from "@/components/app/file-tree-icons";
@@ -112,8 +113,12 @@ import { cn } from "@/lib/utils";
 export const ADD_POPOVER_CLASS = cn(
   "flex w-[min(43rem,calc(100vw-1.5rem))] min-w-0 flex-col gap-0 overflow-hidden p-0",
   VIEWPORT_DIALOG_MAX_H,
-  "h-[min(33.75rem,calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]"
+  "h-[min(36rem,calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]"
 );
+
+/** Taller while Advanced is open, so its options show without scrolling the pane (still capped to the window). */
+export const ADD_POPOVER_ADVANCED_HEIGHT =
+  "h-[min(46rem,calc(100svh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]";
 
 function errMessage(err: unknown, fallback: string) {
   return err instanceof Error ? err.message : fallback;
@@ -137,8 +142,11 @@ function AddErrorAlert({
   );
 }
 
-/** The sidebar names its three add rows by source: file, magnet, URL. */
-const SIDEBAR_ADD_FILE_LABEL = "Add file";
+/**
+ * The sidebar names its three add rows by source: file, magnet, URL. Each opens a
+ * dialog (the file picker, or a prompt), so each ends in an ellipsis.
+ */
+const SIDEBAR_ADD_FILE_LABEL = "Add file…";
 const ADD_TOOLBAR_TRIGGER_CLASS = "h-8 min-w-0 shrink-0 px-2 xl:shrink xl:px-2.5";
 
 export function AddTorrentDialog({
@@ -189,7 +197,6 @@ export function AddTorrentDialog({
   const [uncontrolledSourceMenuOpen, setUncontrolledSourceMenuOpen] = useState(false);
   const sourceMenuOpen = sourceMenuOpenProp ?? uncontrolledSourceMenuOpen;
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const addSourceRef = useRef<HTMLButtonElement>(null);
   const locationInputRef = useRef<HTMLInputElement>(null);
   const rangeAnchorRef = useRef<string | null>(null);
   const sessionGen = useRef(0);
@@ -485,6 +492,58 @@ export function AddTorrentDialog({
     }
   }
 
+  // Files dropped anywhere in the window, not only on the queue: the listeners are
+  // attached once, so they call the latest addFiles through a ref set after commit.
+  const addFilesRef = useRef(addFiles);
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  });
+  const [windowFileDrag, setWindowFileDrag] = useState(false);
+  useEffect(() => {
+    let depth = 0;
+    const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    const onDragEnter = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      depth += 1;
+      setWindowFileDrag(true);
+    };
+    const onDragOver = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      // Without this the browser opens the dropped file in place of the app.
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setWindowFileDrag(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      depth = 0;
+      setWindowFileDrag(false);
+      // The queue handles drops on itself.
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      const files = Array.from(event.dataTransfer?.files ?? []);
+      if (!torrentFilesFromList(files).length) {
+        toast.message("Only .torrent files can be added");
+        return;
+      }
+      addFilesRef.current(files);
+    };
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
   function addMagnetText(text: string): string | null {
     const lines = parseMagnetLines(text);
     if (!lines.length) return "Paste a magnet URI";
@@ -724,10 +783,12 @@ export function AddTorrentDialog({
         side={sidebar ? "right" : undefined}
         align={sidebar ? "start" : "end"}
         sideOffset={sidebar ? 8 : undefined}
-        className={ADD_POPOVER_CLASS}
+        // Beside the sidebar, its top a little above the Add file row.
+        alignOffset={sidebar ? -40 : undefined}
+        className={cn(ADD_POPOVER_CLASS, advancedOpen && ADD_POPOVER_ADVANCED_HEIGHT)}
         initialFocus={locationInputRef}
       >
-        <PopoverTitle className="sr-only">Add torrent</PopoverTitle>
+        <AddDialogToolbar busy={busy} onClose={() => onOpenChange(false)} />
         <form
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           onSubmit={(event) => {
@@ -754,7 +815,6 @@ export function AddTorrentDialog({
               queue={queue}
               selected={selected}
               fileDragOver={fileDragOver}
-              addSourceRef={addSourceRef}
               onClickRow={clickQueueRow}
               onToggle={(id, checked) => {
                 setSelected((prev) => {
@@ -767,9 +827,6 @@ export function AddTorrentDialog({
               }}
               onRemove={(id) => removeIds(new Set([id]))}
               onRetry={retryItem}
-              onPickFiles={() => fileInputRef.current?.click()}
-              onPickMagnet={() => setSourcePrompt("magnet")}
-              onPickUrl={() => setSourcePrompt("url")}
               onFileDrag={(over) => setFileDragOver(over)}
               onDropFiles={(files) => {
                 setFileDragOver(false);
@@ -785,9 +842,6 @@ export function AddTorrentDialog({
               advancedOpen={advancedOpen}
               onAdvancedOpen={setAdvancedOpen}
               caps={caps}
-              canAdd={canAdd}
-              addLabel={addButtonLabel(ready.length, busy)}
-              onCancel={() => onOpenChange(false)}
               onNotifyChange={applyNotify}
               onNotifyGesture={() => void requestNotifyIfNeeded()}
               onOptions={patchSelectedOptions}
@@ -796,6 +850,14 @@ export function AddTorrentDialog({
               }
             />
           </div>
+          <AddDialogActions
+            canAdd={canAdd}
+            addLabel={addButtonLabel(ready.length, busy)}
+            onCancel={() => onOpenChange(false)}
+            onPickFiles={() => fileInputRef.current?.click()}
+            onPickMagnet={() => setSourcePrompt("magnet")}
+            onPickUrl={() => setSourcePrompt("url")}
+          />
         </form>
       </PopoverContent>
     </Popover>
@@ -844,10 +906,26 @@ export function AddTorrentDialog({
     )}
     {sidebar ? (
       <>
-        <SidebarNavItem icon={<Magnet />} label="Add magnet" onClick={() => setSourcePrompt("magnet")} />
-        <SidebarNavItem icon={<Link />} label="Add from URL" onClick={() => setSourcePrompt("url")} />
+        <SidebarNavItem icon={<Magnet />} label="Add magnet…" onClick={() => setSourcePrompt("magnet")} />
+        <SidebarNavItem icon={<Link />} label="Add from URL…" onClick={() => setSourcePrompt("url")} />
       </>
     ) : null}
+    {windowFileDrag && !open
+      ? createPortal(
+          // A portal: the sidebar's glass (backdrop-filter) would otherwise contain this fixed layer.
+          <div
+            aria-hidden
+            data-slot="window-file-drop"
+            className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center bg-background/60 p-4 backdrop-blur-xs"
+          >
+            <div className="flex size-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/60 text-sm">
+              <File className="size-6 text-muted-foreground" />
+              <span className="font-medium">Drop .torrent files to add</span>
+            </div>
+          </div>,
+          document.body
+        )
+      : null}
     <SourcePromptDialog
       kind={sourcePrompt}
       onClose={() => setSourcePrompt(null)}
@@ -983,28 +1061,20 @@ function QueuePane({
   queue,
   selected,
   fileDragOver,
-  addSourceRef,
   onClickRow,
   onToggle,
   onRemove,
   onRetry,
-  onPickFiles,
-  onPickMagnet,
-  onPickUrl,
   onFileDrag,
   onDropFiles,
 }: {
   queue: PendingAdd[];
   selected: Set<string>;
   fileDragOver: boolean;
-  addSourceRef: RefObject<HTMLButtonElement | null>;
   onClickRow: (id: string, event: MouseEvent) => void;
   onToggle: (id: string, checked: boolean) => void;
   onRemove: (id: string) => void;
   onRetry: (item: PendingAdd) => void;
-  onPickFiles: () => void;
-  onPickMagnet: () => void;
-  onPickUrl: () => void;
   onFileDrag: (over: boolean) => void;
   onDropFiles: (files: File[]) => void;
 }) {
@@ -1052,7 +1122,8 @@ function QueuePane({
                 aria-selected={isSelected}
                 aria-label={item.label}
                 className={cn(
-                  "flex min-w-0 cursor-pointer items-start gap-2 px-3 py-2 text-left",
+                  // select-none: Shift-click extends the row selection, not a text selection.
+                  "flex min-w-0 cursor-pointer items-start gap-2 px-3 py-2 text-left select-none",
                   isSelected
                     ? "bg-sidebar-foreground/6 font-medium text-sidebar-foreground"
                     : "hover:bg-sidebar-accent/60"
@@ -1116,58 +1187,77 @@ function QueuePane({
           </p>
         )}
       </div>
-      <div className="shrink-0 p-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={addSourceRef}
-                id="add-torrent-source"
-                type="button"
-                variant="outline"
-                className="w-full justify-between"
-              />
-            }
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Plus />
-              Add torrent
-            </span>
-            <ChevronDown />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-48">
-            <AddSourceMenuItems
-              onPickFiles={onPickFiles}
-              onPickMagnet={onPickMagnet}
-              onPickUrl={onPickUrl}
-            />
-          </DropdownMenuContent>
-        </DropdownMenu>
+    </div>
+  );
+}
+
+/**
+ * The top of the add form: its title and a close button. The form opens beside the
+ * sidebar now rather than under the top bar, so it carries its own title bar.
+ */
+function AddDialogToolbar({ busy, onClose }: { busy: boolean; onClose: () => void }) {
+  return (
+    <div className="flex min-w-0 shrink-0 items-center gap-1 border-b py-2 pr-2 pl-4">
+      <PopoverTitle className="min-w-0 flex-1 truncate text-sm font-medium">Add torrents</PopoverTitle>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground hover:text-foreground"
+        aria-label="Close"
+        title="Close"
+        disabled={busy}
+        onClick={onClose}
+      >
+        <X />
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The bottom bar, across both panes: more sources on the left (one click each),
+ * Cancel and Add on the right.
+ */
+function AddDialogActions({
+  canAdd,
+  addLabel,
+  onCancel,
+  onPickFiles,
+  onPickMagnet,
+  onPickUrl,
+}: {
+  canAdd: boolean;
+  addLabel: string;
+  onCancel: () => void;
+  onPickFiles: () => void;
+  onPickMagnet: () => void;
+  onPickUrl: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 shrink-0 items-center gap-1 border-t bg-popover p-3">
+      <Button type="button" variant="ghost" size="sm" className={ADD_SOURCE_BUTTON} onClick={onPickFiles}>
+        <File /> File…
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className={ADD_SOURCE_BUTTON} onClick={onPickMagnet}>
+        <Magnet /> Magnet…
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className={ADD_SOURCE_BUTTON} onClick={onPickUrl}>
+        <Link /> URL…
+      </Button>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!canAdd}>
+          {addLabel}
+        </Button>
       </div>
     </div>
   );
 }
 
-function AddDialogActions({
-  canAdd,
-  addLabel,
-  onCancel,
-}: {
-  canAdd: boolean;
-  addLabel: string;
-  onCancel: () => void;
-}) {
-  return (
-    <DialogFooter className="m-0 shrink-0 rounded-none bg-popover p-3 sm:p-4">
-      <Button type="button" variant="outline" onClick={onCancel}>
-        Cancel
-      </Button>
-      <Button type="submit" disabled={!canAdd}>
-        {addLabel}
-      </Button>
-    </DialogFooter>
-  );
-}
+const ADD_SOURCE_BUTTON = "text-muted-foreground hover:text-foreground";
 
 function AdvancedSwitch({
   label,
@@ -1205,9 +1295,6 @@ function PropertiesPane({
   advancedOpen,
   onAdvancedOpen,
   caps,
-  canAdd,
-  addLabel,
-  onCancel,
   onNotifyChange,
   onNotifyGesture,
   onOptions,
@@ -1221,9 +1308,6 @@ function PropertiesPane({
   advancedOpen: boolean;
   onAdvancedOpen: (open: boolean) => void;
   caps: ReturnType<typeof clientCapabilities>;
-  canAdd: boolean;
-  addLabel: string;
-  onCancel: () => void;
   onNotifyChange: (checked: boolean) => void;
   onNotifyGesture: () => void;
   onOptions: (partial: Partial<PendingAddForm>) => void;
@@ -1235,7 +1319,6 @@ function PropertiesPane({
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-6">
           <p className="text-sm text-muted-foreground">No torrent file added.</p>
         </div>
-        <AddDialogActions canAdd={canAdd} addLabel={addLabel} onCancel={onCancel} />
       </div>
     );
   }
@@ -1255,10 +1338,9 @@ function PropertiesPane({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-    <div className="grid min-h-0 min-w-0 flex-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-4 py-3">
-      <p className="text-sm font-medium">
-        {items.length === 1 ? "Editing torrent" : `Editing ${items.length} torrents`}
-      </p>
+    {/* auto-rows-max: every row as tall as its content, so a short dialog scrolls this pane
+        instead of squeezing a row (the file card) into the one below it. */}
+    <div className="grid min-h-0 min-w-0 flex-1 auto-rows-max content-start gap-4 overflow-x-hidden overflow-y-auto px-4 py-3">
       <div className="grid min-w-0 gap-2">
         <div className="grid gap-1">
           <Label htmlFor="add-download-location">Download location</Label>
@@ -1426,7 +1508,6 @@ function PropertiesPane({
         </div>
       </section>
     </div>
-    <AddDialogActions canAdd={canAdd} addLabel={addLabel} onCancel={onCancel} />
     </div>
   );
 }

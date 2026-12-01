@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  * The desktop sidebar holds what the top bar used to. The logo opens the app
  * menu (About, Connection Manager, Theme, Sign out). Below it, a list of
  * actions like Claude's: Search (which turns into the search field while in
- * use), Add file, Add magnet, Add from URL and Preferences. Then the filters,
+ * use), Add file…, Add magnet…, Add from URL… and Settings…. Then the filters,
  * and the activity monitor at the foot, as tall as its top edge is dragged.
  * Phones keep the top bar, since their sidebar is a sheet that is usually closed.
  */
@@ -31,7 +31,6 @@ export function AppSidebar({
   searchHint,
   onOpenSearch,
   onCloseSearch,
-  summary,
   activity,
   onResizeActivity,
   children,
@@ -52,8 +51,6 @@ export function AppSidebar({
   onOpenSearch: () => void;
   /** The close button in the field: clear the search and turn it back into the row. */
   onCloseSearch: () => void;
-  /** One line under the list: matches and selection. */
-  summary?: ReactNode;
   /** The activity monitor, at the foot. */
   activity?: ReactNode;
   /** Drag of the activity panel's top edge, in pixels (negative is up). */
@@ -125,9 +122,9 @@ export function AppSidebar({
           <SidebarNavItem icon={<Search />} label="Search" hint={searchHint} onClick={onOpenSearch} />
         )}
         {addActions}
-        <SidebarNavItem icon={<Settings />} label="Preferences" onClick={onPreferences} />
+        {/* Rows that open a dialog end in an ellipsis; Search does not. */}
+        <SidebarNavItem icon={<Settings />} label="Settings…" onClick={onPreferences} />
       </nav>
-      <div className="shrink-0 px-3 pt-1">{summary}</div>
       <div className="min-h-0 flex-1">{children}</div>
       {activity ? (
         <div className="relative min-w-0 shrink-0 border-t border-sidebar-border px-1">

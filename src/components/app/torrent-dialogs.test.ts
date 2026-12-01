@@ -18,7 +18,15 @@ const sourcePrompt = addSource.slice(
 );
 const queuePane = addSource.slice(
   addSource.indexOf("function QueuePane"),
+  addSource.indexOf("function AddDialogToolbar")
+);
+const toolbar = addSource.slice(
+  addSource.indexOf("function AddDialogToolbar"),
   addSource.indexOf("function AddDialogActions")
+);
+const actions = addSource.slice(
+  addSource.indexOf("function AddDialogActions"),
+  addSource.indexOf("function AdvancedSwitch")
 );
 const properties = addSource.slice(
   addSource.indexOf("function PropertiesPane"),
@@ -34,7 +42,7 @@ assert.match(addSource, /export const ADD_POPOVER_CLASS/);
 assert.match(addDialog, /ADD_POPOVER_CLASS/);
 assert.match(addSource, /min\(43rem/);
 assert.doesNotMatch(addSource, /min\(48rem/);
-assert.match(addSource, /h-\[min\(33\.75rem/);
+assert.match(addSource, /h-\[min\(36rem/);
 assert.doesNotMatch(addSource, /min\(40rem/);
 assert.doesNotMatch(addSource, /min\(44rem/);
 assert.match(queuePane, /sm:w-\[15\.5rem\]/);
@@ -54,7 +62,27 @@ assert.match(addDialog, /toAdd\.some\(\(item\) => !item\.path\)/);
 assert.match(addDialog, /PopoverTrigger/);
 assert.match(addDialog, /PopoverContent/);
 assert.match(addDialog, /align="end"/);
-assert.match(addDialog, /<PopoverTitle className="sr-only">Add torrent<\/PopoverTitle>/);
+// A title bar of its own, now that the form opens beside the sidebar rather than under a top bar.
+assert.match(addDialog, /<AddDialogToolbar/);
+assert.match(toolbar, /<PopoverTitle[^>]*>Add torrents<\/PopoverTitle>/);
+assert.match(toolbar, /aria-label="Close"/);
+assert.doesNotMatch(toolbar, /File…/);
+// The bottom bar, across both panes: sources on the left, Cancel and Add on the right.
+assert.match(actions, /<File \/> File…/);
+assert.match(actions, /<Magnet \/> Magnet…/);
+assert.match(actions, /<Link \/> URL…/);
+assert.ok(actions.indexOf("URL…") < actions.search(/>\s*Cancel\s*</), "sources sit left of Cancel");
+assert.match(actions, /ml-auto flex shrink-0 items-center gap-2/);
+// Beside the sidebar, its top a little above the Add file row.
+assert.match(addDialog, /alignOffset=\{sidebar \? -40 : undefined\}/);
+assert.match(toolbar, /disabled=\{busy\}/);
+// Files dropped anywhere in the window are added; drops on the queue stay the queue's.
+assert.match(addDialog, /window\.addEventListener\("drop", onDrop\)/);
+assert.match(addDialog, /if \(event\.defaultPrevented\) return;/);
+assert.match(addDialog, /Only \.torrent files can be added/);
+assert.match(addDialog, /addFilesRef\.current\(files\)/);
+assert.match(addDialog, /windowFileDrag && !open/);
+assert.match(addDialog, /createPortal\(/);
 assert.doesNotMatch(addDialog, /<Dialog /);
 assert.doesNotMatch(addDialog, /DialogTrigger/);
 assert.doesNotMatch(addDialog, /DialogHeader className="shrink-0 border-b/);
@@ -181,18 +209,15 @@ assert.match(sourcePrompt, /<AddErrorAlert id="add-source-error"/);
 assert.match(sourcePrompt, /grid min-w-0 gap-3/);
 assert.doesNotMatch(sourcePrompt, /className="text-sm text-destructive"/);
 
-assert.match(queuePane, /id="add-torrent-source"/);
-assert.match(queuePane, /Add torrent/);
-assert.match(queuePane, /<DropdownMenu/);
-assert.match(queuePane, /<AddSourceMenuItems/);
+// Adding more is in the toolbar now, not a menu at the foot of the queue.
+assert.doesNotMatch(queuePane, /id="add-torrent-source"/);
+assert.doesNotMatch(queuePane, /<DropdownMenu/);
 assert.match(addSource, /<File \/> File/);
 assert.match(addSource, /<Magnet \/> Magnet/);
 assert.match(addSource, /<Link \/> URL/);
-assert.match(queuePane, /onPickFiles/);
-assert.match(queuePane, /onPickMagnet/);
-assert.match(queuePane, /onPickUrl/);
-assert.match(queuePane, /shrink-0 p-2/);
-assert.doesNotMatch(queuePane, /border-t p-2/);
+assert.match(actions, /onPickFiles/);
+assert.match(actions, /onPickMagnet/);
+assert.match(actions, /onPickUrl/);
 assert.match(queuePane, /Drop \.torrent files here/);
 assert.match(addDialog, /fileInputRef\.current\?\.click\(\)/);
 assert.match(addDialog, /setSourcePrompt\("magnet"\)/);
@@ -208,7 +233,6 @@ assert.match(
   readFileSync(join(dir, "location-input.tsx"), "utf8"),
   /const fieldRef = inputRef \?\? ownRef;[\s\S]*<Autocomplete\.Input\s+ref=\{fieldRef\}\s+render=\{<Input /
 );
-assert.match(queuePane, /ref=\{addSourceRef\}/);
 assert.doesNotMatch(queuePane, /autoFocus/);
 
 assert.match(sourcePrompt, /id="add-source-magnet"/);
@@ -244,8 +268,8 @@ assert.match(addSource, /No torrent file added\./);
 assert.match(queuePane, /bg-sidebar text-sidebar-foreground/);
 assert.match(queuePane, /flex items-center justify-center/);
 assert.match(queuePane, /text-center/);
-assert.match(properties, /Editing torrent/);
-assert.match(properties, /Editing \$\{items\.length\} torrents/);
+// No "Editing torrent" heading: the checked rows on the left say what is being edited.
+assert.doesNotMatch(properties, /Editing torrent/);
 assert.match(addSource, /Multiple values/);
 assert.match(addSource, /metaKey \|\| event\.ctrlKey/);
 assert.match(addSource, /event\.shiftKey/);
@@ -256,9 +280,9 @@ assert.doesNotMatch(queuePane, /onSelectAll/);
 assert.doesNotMatch(queuePane, /<Trash2/);
 assert.match(queuePane, /Remove \$\{item\.label\}/);
 
-assert.match(properties, /<AddDialogActions/);
-assert.match(properties, /canAdd=\{canAdd\}/);
-assert.doesNotMatch(addDialog, /<AddDialogActions/);
+// One bar under both panes, not inside the properties pane.
+assert.doesNotMatch(properties, /<AddDialogActions/);
+assert.match(addDialog, /<AddDialogActions\s+canAdd=\{canAdd\}/);
 assert.match(addSource, /function AddDialogActions/);
 assert.match(addSource, /type="submit"/);
 
@@ -329,5 +353,14 @@ assert.doesNotMatch(
   addDialog,
   /<Button disabled=\{!canAdd\} onClick=\{\(\) => void submit\(\)\}>/
 );
+
+// The add form grows while Advanced is open; the file card never shrinks below its content.
+assert.match(addSource, /className=\{cn\(ADD_POPOVER_CLASS, advancedOpen && ADD_POPOVER_ADVANCED_HEIGHT\)\}/);
+assert.match(addSource, /ADD_POPOVER_ADVANCED_HEIGHT =\s*"h-\[min\(46rem,/);
+// Rows of the properties pane keep their content height; the pane scrolls instead.
+assert.match(addSource, /grid min-h-0 min-w-0 flex-1 auto-rows-max content-start/);
+
+// Shift-clicking queue rows selects rows, not text.
+assert.match(queuePane, /items-start gap-2 px-3 py-2 text-left select-none/);
 
 console.log("add-torrent dialog width and truncation tests passed");

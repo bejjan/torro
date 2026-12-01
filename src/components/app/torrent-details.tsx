@@ -783,12 +783,14 @@ function StatusRow({
   type: string;
 }) {
   const text = typeof value === "string" ? value : undefined;
+  const empty = text === "—";
   return (
     <>
       <dt className={cn("min-w-0 truncate text-left text-muted-foreground", type)}>{label}</dt>
       <dd
-        className={cn("min-w-0 text-left tabular", type, wrap ? "break-all" : "truncate")}
-        title={text}
+        // An empty value's dash is gray, like the torrent list's.
+        className={cn("min-w-0 text-left tabular", type, wrap ? "break-all" : "truncate", empty && "text-muted-foreground")}
+        title={empty ? undefined : text}
       >
         {value}
       </dd>

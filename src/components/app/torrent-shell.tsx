@@ -116,7 +116,6 @@ import {
   DETAILS_DEFAULT_WIDTH,
   DETAILS_MIN_HEIGHT,
   DETAILS_MIN_WIDTH,
-  clampColumnWidth,
   clampDetailsHeight,
   clampDetailsWidth,
   clampSidebarWidth,
@@ -125,6 +124,7 @@ import {
   loadActivityPanelHeight,
   saveActivityPanelHeight,
   columnWidthFor,
+  resizedColumnWidth,
   loadDetailsDock,
   loadDetailsHeight,
   loadDetailsWidth,
@@ -268,11 +268,11 @@ export function TorrentShell({
     return widthFor(SELECT_COLUMN_ID) + shownColumns.reduce((sum, column) => sum + widthFor(column.id), 0);
   }, [shownColumns, widthFor]);
 
-  const resizeColumn = useCallback((id: string, dx: number) => {
+  const resizeColumn = useCallback((id: string, dx: number, shownWidth?: number) => {
     setColumnWidths((prev) => {
       const next = {
         ...prev,
-        [id]: clampColumnWidth(columnWidthFor(id, prev) + dx, id),
+        [id]: resizedColumnWidth(id, columnWidthFor(id, prev), dx, shownWidth),
       };
       saveTorrentColumnWidths(next);
       return next;
@@ -777,11 +777,24 @@ export function TorrentShell({
   ]
     .filter(Boolean)
     .join(" · ");
-  // Always rendered, one line tall even when empty, so the filters below never jump.
+  /**
+   * A snackbar at the bottom of the list, over the rows. The live region is always
+   * there so screen readers hear each change; the box shows only with something to say.
+   */
   const listSummary = (
-    <p className="h-4 min-w-0 truncate px-0.5 text-xs leading-4 text-muted-foreground tabular" aria-live="polite">
-      {listSummaryText}
-    </p>
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none absolute bottom-4 z-20 flex justify-center"
+      // Centered on the visible list: the list runs under the sidebar by its inset.
+      style={{ left: "var(--torrent-list-inset, 0px)", right: 0 }}
+    >
+      {listSummaryText ? (
+        <span className="rounded-full bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10 tabular">
+          {listSummaryText}
+        </span>
+      ) : null}
+    </div>
   );
 
   const table = (
@@ -871,7 +884,7 @@ export function TorrentShell({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="whitespace-nowrap" onClick={() => setPrefsOpen(true)}>
-                  <Settings /> Preferences…
+                  <Settings /> Settings…
                 </DropdownMenuItem>
                 {caps.connectionManager ? (
                   <>
@@ -982,7 +995,6 @@ export function TorrentShell({
                   />
                 }
                 addActions={addTorrent("sidebar")}
-                summary={listSummary}
                 onResizeActivity={resizeActivity}
                 activity={
                   sessionMonitorVisible ? (
@@ -1036,7 +1048,7 @@ export function TorrentShell({
             handles from stacking above the sidebar.
           */}
           <div
-            className="isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+            className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
             style={
               {
                 marginLeft: -sidebarInset,
@@ -1045,6 +1057,7 @@ export function TorrentShell({
             }
           >
             {table}
+            {listSummary}
           </div>
           {!mobile && primary ? (
             <div
@@ -1088,9 +1101,8 @@ export function TorrentShell({
 
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent side="left" className="w-[min(18rem,100%)] p-0">
-          <SheetHeader className="gap-0.5 p-3">
+          <SheetHeader className="p-3">
             <SheetTitle>Filters</SheetTitle>
-            {listSummary}
           </SheetHeader>
           <FilterSidebar
             filters={sidebarFilterTree}

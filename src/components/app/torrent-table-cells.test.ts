@@ -65,7 +65,7 @@ assert.doesNotMatch(
 assert.match(table, /torrentRowHighlightClassName\(\{ striped, selected: false, hoverable: false \}\)/);
 assert.match(selected, /group-hover:bg-primary\/15/);
 // Dark mode selects with white, not translucent blue.
-assert.match(selected, /dark:bg-white\/20/);
+assert.match(selected, /dark:bg-white\/16/);
 assert.doesNotMatch(stripedHighlight, /dark:bg-white/);
 assert.doesNotMatch(unstripedHighlight, /(?:^|\s)bg-muted\/50(?:\s|$)/);
 assert.match(selectedMid, /rounded-none/);
@@ -78,7 +78,7 @@ assert.doesNotMatch(stripedHighlight, /rounded-sm|rounded-full|rounded-\[/);
 // The scroller runs under the translucent sidebar; its content is inset by the sidebar width.
 assert.match(
   table,
-  /className="min-h-0 flex-1 overflow-auto pl-\[var\(--torrent-list-inset,0px\)\] scroll-pl-\[var\(--torrent-list-inset,0px\)\] outline-none focus:outline-none"/,
+  /className="min-h-0 flex-1 overflow-auto pl-\[var\(--torrent-list-inset,0px\)\] scroll-pl-\[var\(--torrent-list-inset,0px\)\] outline-none \[scrollbar-gutter:stable\] focus:outline-none"/,
 );
 assert.equal(
   [...table.matchAll(/pl-\[var\(--torrent-list-inset,0px\)\]/g)].length,
@@ -100,7 +100,17 @@ assert.match(table, /applyVisibleSelection/);
 assert.match(table, /visibleSelectionState/);
 assert.match(table, /border-separate border-spacing-0 text-sm/);
 assert.doesNotMatch(table, /border-separate border-spacing-0 px-1\.5/);
-assert.match(table, /style=\{\{ width: tableMinWidth \}\}/);
+// Pixel widths, plus the spare width of a wide window given to Name (not width:100%).
+assert.match(table, /style=\{\{ width: tableMinWidth \+ fillExtra \}\}/);
+assert.match(table, /fillColumnExtra\(contentWidth, tableMinWidth\)/);
+assert.match(table, /<col key=\{column\.id\} style=\{\{ width: shownWidthFor\(column\.id\) \}\} \/>/);
+// The list's width is watched on its content box, re-attached when the scroller mounts after loading.
+assert.match(table, /new ResizeObserver\(\(\[entry\]\) =>/);
+assert.match(table, /if \(element === observedRef\.current\) return;/);
+// The last header's resize handle stays inside a table stretched to the list's edge.
+assert.match(table, /\[&_th:last-child_\.col-resize-handle\]:translate-x-0/);
+// An empty value's dash is gray in every column.
+assert.match(table, /text === EMPTY_CELL && "text-muted-foreground"/);
 assert.doesNotMatch(table, /width: "100%"/);
 assert.doesNotMatch(table, /minWidth: tableMinWidth/);
 assert.match(table, /function TorrentListSkeleton/);
@@ -114,7 +124,7 @@ assert.match(table, /torrentRowHighlightClassName/);
 assert.match(table, /data-row-highlight/);
 assert.match(table, /absolute inset-y-0 left-1\.5 right-1\.5/);
 assert.match(table, /bg-muted\/50/);
-assert.match(table, /selected && "bg-primary\/10 group-hover:bg-primary\/15 dark:bg-white\/20 dark:group-hover:bg-white\/25"/);
+assert.match(table, /selected && "bg-primary\/10 group-hover:bg-primary\/15 dark:bg-white\/16 dark:group-hover:bg-white\/21"/);
 assert.match(table, /cursor-default \[transform:translateZ\(0\)\]/);
 assert.doesNotMatch(table, /cursor-pointer \[transform:translateZ\(0\)\]/);
 assert.doesNotMatch(table, /\[&>td\]:bg-muted\/50/);
@@ -173,7 +183,8 @@ assert.match(table, /TooltipProvider delay=\{400\}/);
 assert.match(table, /TooltipTrigger/);
 assert.match(table, /delay=\{400\}/);
 assert.match(table, /TooltipContent/);
-assert.doesNotMatch(table, /new ResizeObserver/);
+// Cells measure overflow lazily on hover: one observer for the list's width, none per cell.
+assert.equal(table.match(/new ResizeObserver/g)?.length, 1);
 assert.match(table, /EMPTY_CELL/);
 assert.match(table, /column\.id === "status" && t\.state === "Error"/);
 
