@@ -14,6 +14,8 @@ function call(method: string, params: unknown[] = [], id = 10) {
 assert.equal(call("web.connected").result, true);
 
 const daemon = call(ABOUT_RPC.daemonVersion);
+// The adapters still answer the old name too.
+assert.equal(call("core.get_version").result, "2.1.1");
 assert.equal(daemon.error, null, daemon.error?.message);
 assert.equal(daemon.result, "2.1.1");
 

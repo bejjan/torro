@@ -616,6 +616,7 @@ export async function handleQbittorrentCompat(
         for (const key of keys) out[key] = cfg[key];
         return { id, result: out, error: null };
       }
+      case "daemon.get_version":
       case "core.get_version": {
         const res = await call({ method: "GET", path: "/app/version" });
         return { id, result: String(res.data ?? "qBittorrent"), error: null };

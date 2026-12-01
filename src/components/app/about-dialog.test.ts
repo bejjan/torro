@@ -32,14 +32,21 @@ assert.match(
 assert.match(shell, /core\.get_enabled_plugins/);
 
 const dialog = readFileSync(join(dir, "about-dialog.tsx"), "utf8");
-assert.match(dialog, /This UI/);
 assert.match(dialog, /ABOUT_TAGLINE/);
-assert.match(dialog, /core\.get_version|ABOUT_RPC|loadAboutInfo/);
-assert.match(dialog, /GPL-3.0|ABOUT_LICENSE/);
-assert.match(dialog, /Deluge project|ABOUT_PROJECT_LABEL/);
-assert.match(dialog, /ABOUT_TRANSMISSION_LABEL|Transmission project/);
-assert.match(dialog, /DialogFooter/);
-assert.match(dialog, /showCloseButton/);
+assert.match(dialog, /loadAboutInfo\(rpc\)/);
+assert.match(dialog, /ABOUT_LICENSE/);
+// Rows and the project link follow the connected client, not always Deluge.
+assert.match(dialog, /aboutVersionRows\(kind, info\)/);
+assert.match(dialog, /ABOUT_CLIENT_LINKS\[kind\]/);
+assert.match(dialog, /ABOUT_NOT_CONNECTED/);
+// Links never break mid-label.
+assert.match(dialog, /\[&_a\]:whitespace-nowrap/);
+// The corner X closes it; no inset footer band with a second Close button.
+assert.doesNotMatch(dialog, /DialogFooter/);
+assert.doesNotMatch(dialog, /showCloseButton/);
+// Open with focus on the dialog, not the first link.
+assert.match(dialog, /initialFocus=\{popupRef\}/);
+assert.doesNotMatch(dialog, /About Nova/);
 assert.doesNotMatch(dialog, /lorem/i);
 
 console.log("about-dialog tests passed");

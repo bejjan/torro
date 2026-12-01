@@ -1571,6 +1571,7 @@ export function handleDemoRpc(
         return { id, result: 6881, error: null };
       case "core.get_session_status":
         return { id, result: sessionStats(state), error: null };
+      case "daemon.get_version":
       case "core.get_version":
         if (!state.connected) throw new Error("Not connected");
         return { id, result: DEMO_DAEMON_VERSION, error: null };
