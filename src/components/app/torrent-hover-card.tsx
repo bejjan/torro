@@ -11,7 +11,6 @@ import {
   TORRENT_HOVER_CARD_OPEN_DELAY_MS,
   TORRENT_HOVER_CARD_SELECTOR,
   TORRENT_HOVER_CARD_SLOT,
-  TORRENT_HOVER_CELL_SELECTOR,
   TORRENT_ROW_SELECTOR,
   hoverCardAnchorRect,
   torrentHoverCardActions,
@@ -104,11 +103,12 @@ export function TorrentHoverCard({
     if (!root) return;
     const state = intent.current;
 
-    const hoverCellAt = (eventTarget: EventTarget | null) => {
+    // Anywhere on a torrent's row opens its card, not only the name.
+    const hoverRowAt = (eventTarget: EventTarget | null) => {
       if (!(eventTarget instanceof Element)) return null;
-      const cell = eventTarget.closest<HTMLElement>(TORRENT_HOVER_CELL_SELECTOR);
-      const id = cell?.closest<HTMLElement>(TORRENT_ROW_SELECTOR)?.dataset.torrentId;
-      return cell && id ? { cell, id } : null;
+      const row = eventTarget.closest<HTMLElement>(TORRENT_ROW_SELECTOR);
+      const id = row?.dataset.torrentId;
+      return row && id ? { row, id } : null;
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -119,7 +119,7 @@ export function TorrentHoverCard({
         cancelOpen();
         return;
       }
-      const hit = hoverCellAt(event.target);
+      const hit = hoverRowAt(event.target);
       if (!hit) {
         cancelOpen();
         state.suppressedId = null;
@@ -140,8 +140,8 @@ export function TorrentHoverCard({
         state.openTimer = 0;
         state.pendingId = null;
         // The row can scroll out of the virtual window while the timer runs.
-        if (!hit.cell.isConnected) return;
-        const rect = hoverCardAnchorRect(hit.cell.getBoundingClientRect(), state.pointerX);
+        if (!hit.row.isConnected) return;
+        const rect = hoverCardAnchorRect(hit.row.getBoundingClientRect(), state.pointerX);
         cancelClose();
         state.leaveFocus = false;
         state.openId = hit.id;
@@ -162,7 +162,7 @@ export function TorrentHoverCard({
 
     // Selecting, double-clicking or right-clicking a row is not asking for the card.
     const onPointerDown = (event: PointerEvent) => {
-      state.suppressedId = hoverCellAt(event.target)?.id ?? null;
+      state.suppressedId = hoverRowAt(event.target)?.id ?? null;
       hide();
     };
 
@@ -232,7 +232,9 @@ export function TorrentHoverCard({
           state.leaveFocus = false;
           return false;
         }}
-        className="w-64 max-w-[calc(100vw-1rem)] cursor-default gap-1.5 p-3"
+        // As wide as the name, so a typical release name (~70 characters) sits on
+        // one line; anything longer wraps at 36rem.
+        className="w-max min-w-64 max-w-[min(36rem,calc(100vw-1rem))] cursor-default gap-1.5 p-3"
         onPointerEnter={() => {
           cancelOpen();
           cancelClose();

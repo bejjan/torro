@@ -99,7 +99,6 @@ import {
   torrentLimitMenuCaps,
   torrentLimitRadioValue,
 } from "@/lib/deluge/torrent-limit-menu";
-import { TORRENT_HOVER_CELL_ATTRIBUTE } from "@/lib/deluge/torrent-hover-card";
 import { torrentIsPaused } from "@/lib/deluge/torrent-pause-resume";
 import { SELECT_COLUMN_ID } from "@/lib/deluge/ui-layout";
 import { cn } from "@/lib/utils";
@@ -830,7 +829,7 @@ const TorrentRow = memo(function TorrentRow({
   query: string;
   labels: string[];
   clientKind: ClientKind;
-  /** The name cell opens the shared hover card, which replaces its overflow tooltip. */
+  /** The row opens the shared hover card, which replaces the name cell's overflow tooltip. */
   hoverCard: boolean;
   handlersRef: { current: RowHandlers };
   height: number;
@@ -1346,7 +1345,7 @@ const TorrentColumnCell = memo(function TorrentColumnCell({
   torrent: TorrentStatus;
   query: string;
   last?: boolean;
-  /** This cell is the hover card's target (name column, mouse pointers only). */
+  /** The hover card shows this cell's full text (name column, mouse pointers only), so no overflow tooltip. */
   hoverCard?: boolean;
 }) {
   const text = torrentColumnCellText(column, t);
@@ -1437,7 +1436,6 @@ const TorrentColumnCell = memo(function TorrentColumnCell({
   const typed = cell as ReactElement<{
     className?: string;
     children?: React.ReactNode;
-    [TORRENT_HOVER_CELL_ATTRIBUTE]?: string;
   }>;
   const isProgress = column.id === "progress";
   // Error badges already ship a Tooltip; nesting another trigger fights Base UI hover.
@@ -1445,7 +1443,6 @@ const TorrentColumnCell = memo(function TorrentColumnCell({
   const tooltipText =
     hoverCard || (column.id === "status" && t.state === "Error") || isProgress ? "" : text;
   return cloneElement(typed, {
-    [TORRENT_HOVER_CELL_ATTRIBUTE]: hoverCard ? "" : undefined,
     className: cn(
       typed.props.className,
       // table-layout:fixed still lets min-content wrap; max-w-0 + nowrap/ellipsis clips to the col width.

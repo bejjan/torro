@@ -10,8 +10,6 @@ import {
   TORRENT_HOVER_CARD_OPEN_SELECTOR,
   TORRENT_HOVER_CARD_SELECTOR,
   TORRENT_HOVER_CARD_SLOT,
-  TORRENT_HOVER_CELL_ATTRIBUTE,
-  TORRENT_HOVER_CELL_SELECTOR,
   TORRENT_ROW_SELECTOR,
   hasOpenTorrentHoverCard,
   hoverCardAnchorRect,
@@ -50,7 +48,7 @@ for (const kind of CLIENT_KINDS) {
   assert.equal(actions.recheck?.method, "core.force_recheck", `${kind} recheck`);
 }
 
-// The card hangs under the pointer, clamped to the name cell.
+// The card hangs under the pointer, clamped to the row.
 const cell = { left: 100, right: 500, top: 40, bottom: 76 };
 {
   const rect = hoverCardAnchorRect(cell, 300);
@@ -75,7 +73,6 @@ assert.ok(TORRENT_HOVER_CARD_CLOSE_DELAY_MS > 0);
 assert.ok(TORRENT_HOVER_CARD_CLOSE_DELAY_MS < TORRENT_HOVER_CARD_OPEN_DELAY_MS);
 
 assert.equal(TORRENT_ROW_SELECTOR, "tr[data-torrent-id]");
-assert.equal(TORRENT_HOVER_CELL_SELECTOR, `td[${TORRENT_HOVER_CELL_ATTRIBUTE}]`);
 
 // Escape closes the card first, but the card is not a dialog-style overlay:
 // it must not disable the Find and Add shortcuts.
@@ -151,7 +148,9 @@ assert.equal(
   assert.match(table, /\{hoverCard \? \(\s*<TorrentHoverCard/);
   assert.match(table, /hoverCard=\{hoverCard && column\.id === "name"\}/);
   assert.match(table, /data-torrent-id=\{id\}/);
-  assert.match(table, /\[TORRENT_HOVER_CELL_ATTRIBUTE\]: hoverCard \? "" : undefined/);
+  // The whole row opens the card, not just the name cell.
+  assert.match(card, /eventTarget\.closest<HTMLElement>\(TORRENT_ROW_SELECTOR\)/);
+  assert.doesNotMatch(card, /TORRENT_HOVER_CELL/);
   const hook = readFileSync(join(here, "../../hooks/use-can-hover.ts"), "utf8");
   assert.match(hook, /\(hover: hover\) and \(pointer: fine\)/);
 

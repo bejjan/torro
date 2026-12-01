@@ -7,11 +7,8 @@ export const TORRENT_HOVER_CARD_OPEN_DELAY_MS = 500;
 /** Grace period to travel from the row into the card, or back. */
 export const TORRENT_HOVER_CARD_CLOSE_DELAY_MS = 150;
 
-/** `<tr>` of a torrent row; `dataset.torrentId` holds the id. */
+/** `<tr>` of a torrent row; `dataset.torrentId` holds the id. Hovering anywhere on it opens the card. */
 export const TORRENT_ROW_SELECTOR = "tr[data-torrent-id]";
-/** The cell that opens the hover card (the name column). */
-export const TORRENT_HOVER_CELL_ATTRIBUTE = "data-torrent-hover";
-export const TORRENT_HOVER_CELL_SELECTOR = `td[${TORRENT_HOVER_CELL_ATTRIBUTE}]`;
 
 /**
  * Own `data-slot`, not `popover-content`: a card that opened under a resting
@@ -81,8 +78,8 @@ export type HoverAnchorRect = {
 
 /**
  * Where the card hangs: the row's vertical extent, at the pointer's x.
- * Anchoring under the pointer (not at the cell's left edge) means moving
- * straight down from a wide name cell lands in the card, not on the next row.
+ * Anchoring under the pointer (not at the row's left edge) means moving
+ * straight down from the row lands in the card, not on the next row.
  */
 export function hoverCardAnchorRect(
   cell: { left: number; right: number; top: number; bottom: number },
