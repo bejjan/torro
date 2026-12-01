@@ -108,7 +108,7 @@ assert.equal(
   true
 );
 
-assert.equal(SESSION_FAVICON_BG, "#FF0020");
+assert.equal(SESSION_FAVICON_BG, "#E92543");
 assert.equal(SESSION_FAVICON_RING_TRACK, "rgba(0,0,0,0.12)");
 assert.equal(SESSION_FAVICON_RING_PROGRESS, "#ffffff");
 

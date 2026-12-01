@@ -424,7 +424,7 @@ export function ConnectionManager({
       </div>
       <Card className="w-full min-w-0 max-w-3xl">
         <CardHeader>
-          <Brand markClassName="size-10" />
+          <Brand markClassName="size-10" wordmarkClassName="text-2xl" />
           <CardTitle>Connection Manager</CardTitle>
           <CardDescription>Choose a Deluge daemon to control.</CardDescription>
         </CardHeader>

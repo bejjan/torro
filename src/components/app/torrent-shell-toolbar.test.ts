@@ -285,10 +285,10 @@ assert.equal(
 );
 
 assert.match(brand, /wordmarkClassName/);
-assert.match(brand, /min-w-0 truncate font-heading/);
+assert.match(brand, /aria-label="torro"/);
+assert.match(brand, /fill="currentColor"/);
 assert.match(brand, /shrink-0/);
 assert.match(brand, /\/logo\.svg/);
-assert.match(brand, />\s*torro\s*</);
 assert.doesNotMatch(brand, /bg-primary text-primary-foreground/);
 assert.doesNotMatch(brand, /text-primary/);
 
@@ -302,7 +302,7 @@ assert.match(login, /role="radiogroup"/);
 assert.match(login, /role="radio"/);
 assert.doesNotMatch(login, /RadioGroupItem/);
 assert.doesNotMatch(login, /sr-only/);
-assert.match(login, /<Brand markClassName="size-9" \/>[\s\S]*<Card /);
+assert.match(login, /<Brand markClassName="size-9" wordmarkClassName="text-2xl" \/>[\s\S]*<Card /);
 assert.match(login, /public\/clients\/deluge\.png/);
 assert.match(login, /public\/clients\/transmission\.png/);
 assert.match(login, /public\/clients\/qbittorrent\.png/);

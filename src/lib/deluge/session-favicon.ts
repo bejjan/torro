@@ -9,10 +9,10 @@ export const SESSION_FAVICON_RING_INSET = 6;
 /** Unfinished arc. Black at 12% opacity so the red plate shows through. */
 export const SESSION_FAVICON_RING_TRACK = "rgba(0,0,0,0.12)";
 export const SESSION_FAVICON_RING_PROGRESS = "#ffffff";
-/** Red plate from `public/logo.svg`, without the logo mark. */
-export const SESSION_FAVICON_BG = "#FF0020";
-/** Corner radius of the 64px logo plate. */
-export const SESSION_FAVICON_BG_RADIUS = 16;
+/** Midpoint of the red gradient in `public/logo.svg`, without the logo mark. */
+export const SESSION_FAVICON_BG = "#E92543";
+/** Corner radius of the 64px logo plate (185 on the 824 icon body). */
+export const SESSION_FAVICON_BG_RADIUS = 14;
 
 export type SessionFaviconTorrent = {
   state?: string;

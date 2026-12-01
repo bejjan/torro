@@ -1,4 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#FF0020"/>
-  <path fill="#fff" d="M13 16 20 22h24l7-6v12H35v19q0 3-3 3t-3-3V28H13Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+<!-- torro mark, Liquid Glass. Source: Figma "torro icon / Liquid Glass / default". -->
+<defs>
+<linearGradient id="b" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse"><stop stop-color="#FF4A5C"/><stop offset="1" stop-color="#D4002B"/></linearGradient>
+<radialGradient id="s" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(512 198.88) scale(588.571 329.6)"><stop stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="g" x1="505.562" y1="306" x2="505.562" y2="718" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#FFE6E9"/></linearGradient>
+<linearGradient id="r" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>
+<clipPath id="c"><path d="M382.8 100H641.2C722.63 100 763.34 100 807.17 113.86C855.03 131.28 892.72 168.97 910.14 216.83C924 260.66 924 301.37 924 382.8V641.2C924 722.63 924 763.34 910.14 807.17C892.72 855.03 855.03 892.72 807.17 910.14C763.34 924 722.63 924 641.2 924H382.8C301.37 924 260.66 924 216.83 910.14C168.97 892.72 131.28 855.03 113.86 807.17C100 763.34 100 722.63 100 641.2V382.8C100 301.37 100 260.66 113.86 216.83C131.28 168.97 168.97 131.28 216.83 113.86C260.66 100 301.37 100 382.8 100Z"/></clipPath>
+<filter id="h" x="100" y="100" width="824" height="824" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="a"/>
+<feOffset dy="3"/><feGaussianBlur stdDeviation="1.5"/>
+<feComposite in2="a" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0"/>
+<feBlend in2="SourceGraphic"/>
+</filter>
+<filter id="f" x="219.33" y="306.058" width="571.974" height="471.942" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="a"/>
+<feOffset dy="20"/><feGaussianBlur stdDeviation="20"/>
+<feColorMatrix values="0 0 0 0 .541176 0 0 0 0 0 0 0 0 0 .109804 0 0 0 .45 0"/>
+<feBlend in="SourceGraphic" result="shape"/>
+<feOffset in="a" dy="6"/><feGaussianBlur stdDeviation="2.5"/>
+<feComposite in2="a" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/>
+<feBlend in2="shape" result="hi"/>
+<feOffset in="a" dy="-10"/><feGaussianBlur stdDeviation="8"/>
+<feComposite in2="a" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix values="0 0 0 0 1 0 0 0 0 .541176 0 0 0 0 .592157 0 0 0 .55 0"/>
+<feBlend in2="hi"/>
+</filter>
+</defs>
+<path d="M382.8 100H641.2C722.63 100 763.34 100 807.17 113.86C855.03 131.28 892.72 168.97 910.14 216.83C924 260.66 924 301.37 924 382.8V641.2C924 722.63 924 763.34 910.14 807.17C892.72 855.03 855.03 892.72 807.17 910.14C763.34 924 722.63 924 641.2 924H382.8C301.37 924 260.66 924 216.83 910.14C168.97 892.72 131.28 855.03 113.86 807.17C100 763.34 100 722.63 100 641.2V382.8C100 301.37 100 260.66 113.86 216.83C131.28 168.97 168.97 131.28 216.83 113.86C260.66 100 301.37 100 382.8 100Z" fill="url(#b)" filter="url(#h)"/>
+<g clip-path="url(#c)">
+<rect x="100" y="100" width="824" height="824" fill="url(#s)"/>
+<path d="M729.313 333.312C738.062 324.563 752.912 331.988 751.163 344.237L734.033 464.142C732.221 476.827 721.357 486.25 708.542 486.25H550.625V692.25C550.625 706.471 539.096 718 524.875 718H499.125C484.904 718 473.375 706.471 473.375 692.25V486.25H302.583C289.768 486.25 278.904 476.827 277.092 464.142L259.471 340.795C257.774 328.921 271.806 321.383 280.77 329.351L363.058 402.496C367.771 406.686 373.859 409 380.165 409H642.959C649.788 409 656.338 406.287 661.167 401.458L729.313 333.312Z" fill="url(#g)" filter="url(#f)"/>
+</g>
+<path d="M381.48 102.5H642.52C722.85 102.5 763.02 102.5 806.25 116.17C853.46 133.35 890.65 170.54 907.83 217.75C921.5 260.98 921.5 301.15 921.5 381.48V642.52C921.5 722.85 921.5 763.02 907.83 806.25C890.65 853.46 853.46 890.65 806.25 907.83C763.02 921.5 722.85 921.5 642.52 921.5H381.48C301.15 921.5 260.98 921.5 217.75 907.83C170.54 890.65 133.35 853.46 116.17 806.25C102.5 763.02 102.5 722.85 102.5 642.52V381.48C102.5 301.15 102.5 260.98 116.17 217.75C133.35 170.54 170.54 133.35 217.75 116.17C260.98 102.5 301.15 102.5 381.48 102.5Z" fill="none" stroke="url(#r)" stroke-width="5"/>
 </svg>

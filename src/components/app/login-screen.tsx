@@ -463,7 +463,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
         <ThemeToggle />
       </div>
       <div className="relative my-auto flex w-full min-w-0 max-w-[25rem] flex-col items-center gap-4">
-        <Brand markClassName="size-9" />
+        <Brand markClassName="size-9" wordmarkClassName="text-2xl" />
         <Card className="w-full min-w-0 py-6 ring-1 ring-primary/15 [--card-spacing:--spacing(5)]">
         <CardHeader className="gap-2">
           <div className="flex min-h-8 min-w-0 items-center gap-2">
