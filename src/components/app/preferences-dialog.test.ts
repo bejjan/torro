@@ -47,4 +47,14 @@ assert.match(source, /Test notification/);
 assert.match(source, /title="Browser notifications"/);
 assert.match(source, /PrefFieldset[\s\S]*title="Browser"/);
 
+// Save saves, then closes the dialog, in every client's Settings; a failed save stays open.
+for (const file of ["preferences-dialog.tsx", "transmission-preferences.tsx", "qbittorrent-preferences.tsx"]) {
+  const settings = readFileSync(join(dir, file), "utf8");
+  assert.match(
+    settings,
+    /toast\.success\("Settings saved"\);\s*\/\/[^\n]*\n\s*onOpenChange\(false\);\s*\} catch \(err\) \{\s*toast\.error/,
+    file
+  );
+}
+
 console.log("preferences-dialog tests passed");

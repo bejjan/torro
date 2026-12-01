@@ -197,6 +197,8 @@ export function PreferencesDialog({
       setWebSaved(cloneConfig(web));
       onWebConfigChange?.(web);
       toast.success("Settings saved");
+      // Saved: done with the dialog. A failed save keeps it open, with the changes.
+      onOpenChange(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
     }
