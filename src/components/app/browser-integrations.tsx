@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, FolderInput, Magnet } from "lucide-react";
+import { Check, ExternalLink, FolderInput, Magnet } from "lucide-react";
 import { toast } from "sonner";
+import { ArtPanel, FolderArt, MagnetArt } from "@/components/app/browser-integrations-art";
 import { useWatchFolder, type WatchFolderApi } from "@/components/app/watch-folder";
 import { PrefRow, PrefSection, PrefSwitch } from "@/components/app/pref-ui";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { registerMagnetHandler, wasMagnetHandlerAsked } from "@/lib/browser-integrations/magnet-handler";
+import {
+  MAGNET_TEST_LINK,
+  registerMagnetHandler,
+  wasMagnetHandlerAsked,
+} from "@/lib/browser-integrations/magnet-handler";
 import {
   markIntegrationsPromptShown,
   shouldOfferIntegrations,
@@ -24,9 +29,14 @@ import { browserEnv, supportsMagnetHandler } from "@/lib/browser-integrations/su
 import { cn } from "@/lib/utils";
 
 const MAGNET_TITLE = "Open magnet links in torro";
-const MAGNET_TEXT = "Magnet links on other sites open here, ready to add. Your browser asks you to confirm.";
+const MAGNET_TEXT =
+  "Click a magnet link on any site and it opens here, in the Add dialog, ready for you to check and add.";
 const WATCH_TITLE = "Watch a folder for .torrent files";
-const WATCH_TEXT = "Pick a folder such as Downloads. New .torrent files saved there show up in the sidebar.";
+const WATCH_TEXT =
+  "Pick a folder such as Downloads. When a .torrent file is saved there, torro shows it in the sidebar with a blue dot, ready to add.";
+/** What a click on Set up does, since the browser does not tell torro. */
+const MAGNET_ASKED_TEXT =
+  "Your browser asks once, in a prompt or a small icon at the right end of the address bar. Allow it there. Some browsers set it up without asking.";
 
 function useMagnetSupported() {
   const [supported] = useState(() => supportsMagnetHandler(browserEnv()));
@@ -39,15 +49,44 @@ function askForMagnetLinks(): boolean {
   return false;
 }
 
+/** Opens torro in a new tab if it is the magnet handler; otherwise whatever the browser does with magnet links. */
+function MagnetTestLink({ className }: { className?: string }) {
+  return (
+    <a
+      href={MAGNET_TEST_LINK}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(
+        "inline-flex items-center gap-1 text-primary underline-offset-3 hover:underline focus-visible:underline focus-visible:outline-none",
+        className
+      )}
+    >
+      Try a test link
+      <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+}
+
+type WizardStep = "magnet" | "folder";
+
+/** Fired by Settings to open the wizard again, from its first step. */
+const SHOW_SETUP_EVENT = "torro:show-browser-setup";
+
+export function showBrowserSetup() {
+  window.dispatchEvent(new Event(SHOW_SETUP_EVENT));
+}
+
 /**
- * Asked once, after signing in: open magnet links in torro, and watch a folder.
- * Each is offered only where this browser can do it; with neither, the dialog
- * never opens. Closing it any way (Not now, Done, Escape) is remembered.
+ * Asked once, after signing in: a short wizard with a step for opening magnet
+ * links in torro and a step for watching a folder. Each step shows only where
+ * this browser can do it; with neither, the wizard never opens. Closing it any
+ * way (Not now, Done, Escape) is remembered.
  */
 export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
   const magnetSupported = useMagnetSupported();
   const watch = useWatchFolder();
   const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(0);
   const [magnetAsked, setMagnetAsked] = useState(false);
   const watchReady = watch.status !== "loading";
 
@@ -66,103 +105,131 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, watchReady]);
 
+  useEffect(() => {
+    const show = () => {
+      setIndex(0);
+      setOpen(true);
+    };
+    window.addEventListener(SHOW_SETUP_EVENT, show);
+    return () => window.removeEventListener(SHOW_SETUP_EVENT, show);
+  }, []);
+
+  const steps: WizardStep[] = [];
+  if (magnetSupported) steps.push("magnet");
+  if (watch.supported) steps.push("folder");
+  if (!steps.length) return null;
+  const current = Math.min(index, steps.length - 1);
+  const step = steps[current]!;
+  const last = current === steps.length - 1;
+
   const close = () => {
     markIntegrationsPromptShown();
     setOpen(false);
   };
   const folderChosen = watch.status !== "none" && watch.status !== "unsupported" && watch.status !== "loading";
-  const didSomething = magnetAsked || folderChosen;
+  const done = step === "magnet" ? magnetAsked : folderChosen;
+  const forward = () => (last ? close() : setIndex(current + 1));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent className="gap-5 sm:max-w-md" data-slot="browser-integrations-dialog">
-        <DialogHeader>
-          <DialogTitle>Use torro from your browser</DialogTitle>
-          <DialogDescription>
-            Optional, and only for this browser. You can change these later in Settings, under Interface.
-          </DialogDescription>
-        </DialogHeader>
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card/70">
-          {magnetSupported ? (
-            <OfferRow
-              icon={<Magnet />}
-              title={MAGNET_TITLE}
-              text={MAGNET_TEXT}
-              done={magnetAsked ? "Requested" : null}
-              action={
-                <Button size="sm" variant="outline" onClick={() => setMagnetAsked(askForMagnetLinks())}>
-                  Set up…
+      <DialogContent
+        showCloseButton={false}
+        className="gap-0 overflow-hidden p-0 sm:max-w-md"
+        data-slot="browser-integrations-dialog"
+        data-step={step}
+      >
+        <div key={step} className="grid min-w-0 gap-4 p-4 pb-5 duration-300 animate-in fade-in-0 slide-in-from-right-3">
+          <ArtPanel>{step === "magnet" ? <MagnetArt /> : <FolderArt />}</ArtPanel>
+          <DialogHeader className="gap-1.5 px-0.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              {steps.length > 1 ? `Browser setup · Step ${current + 1} of ${steps.length}` : "Browser setup"}
+            </p>
+            <DialogTitle>{step === "magnet" ? MAGNET_TITLE : WATCH_TITLE}</DialogTitle>
+            <DialogDescription className="leading-relaxed">
+              {step === "magnet" ? MAGNET_TEXT : WATCH_TEXT}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-w-0 px-0.5">
+            {step === "magnet" ? (
+              magnetAsked ? (
+                <StepDone title="Sent to your browser">
+                  {MAGNET_ASKED_TEXT} <MagnetTestLink />
+                </StepDone>
+              ) : (
+                <Button onClick={() => setMagnetAsked(askForMagnetLinks())}>
+                  <Magnet /> Set up magnet links…
                 </Button>
-              }
-            />
-          ) : null}
-          {watch.supported ? (
-            <OfferRow
-              icon={<FolderInput />}
-              title={WATCH_TITLE}
-              text={WATCH_TEXT}
-              done={folderChosen ? (watch.folderName ?? "Chosen") : null}
-              action={
-                <Button size="sm" variant="outline" onClick={() => void watch.chooseFolder()}>
-                  Choose folder…
-                </Button>
-              }
-            />
-          ) : null}
-        </ul>
-        <DialogFooter>
-          {didSomething ? (
-            <Button onClick={close}>Done</Button>
-          ) : (
-            <Button variant="outline" onClick={close}>
-              Not now
-            </Button>
-          )}
+              )
+            ) : folderChosen ? (
+              <StepDone title={`Watching “${watch.folderName ?? "your folder"}”`}>
+                New .torrent files saved there show up in the sidebar while torro is open.{" "}
+                <button
+                  type="button"
+                  className="text-primary underline-offset-3 hover:underline focus-visible:underline focus-visible:outline-none"
+                  onClick={() => void watch.chooseFolder()}
+                >
+                  Choose another folder
+                </button>
+              </StepDone>
+            ) : (
+              <Button onClick={() => void watch.chooseFolder()}>
+                <FolderInput /> Choose a folder…
+              </Button>
+            )}
+          </div>
+        </div>
+        <DialogFooter className="mx-0 mb-0 flex-row items-center justify-between gap-2 sm:justify-between">
+          <StepDots count={steps.length} current={current} />
+          <div className="flex items-center gap-2">
+            {current > 0 ? (
+              <Button variant="ghost" onClick={() => setIndex(current - 1)}>
+                Back
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={close}>
+                Not now
+              </Button>
+            )}
+            {done || steps.length > 1 ? (
+              <Button variant={done ? "default" : "outline"} onClick={forward}>
+                {done ? (last ? "Done" : "Next") : "Skip"}
+              </Button>
+            ) : null}
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-function OfferRow({
-  icon,
-  title,
-  text,
-  done,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  text: string;
-  /** Shown in place of the action once it is done. */
-  done: string | null;
-  action: ReactNode;
-}) {
+function StepDone({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-start gap-3 px-3.5 py-3">
-      <span
-        aria-hidden
-        className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4"
-      >
-        {icon}
+    <div className="flex min-w-0 items-start gap-2.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5">
+      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <Check className="size-3" strokeWidth={3} aria-hidden />
       </span>
-      <div className="grid min-w-0 flex-1 gap-2">
-        <div className="min-w-0">
-          <p className="text-sm leading-snug font-medium">{title}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{text}</p>
-        </div>
-        <div className="flex min-w-0 items-center">
-          {done ? (
-            <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-              <Check className="size-4 shrink-0 text-primary" aria-hidden />
-              <span className="truncate">{done}</span>
-            </span>
-          ) : (
-            action
-          )}
-        </div>
+      <div className="min-w-0">
+        <p className="text-sm leading-snug font-medium">{title}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{children}</p>
       </div>
-    </li>
+    </div>
+  );
+}
+
+function StepDots({ count, current }: { count: number; current: number }) {
+  if (count < 2) return <span />;
+  return (
+    <div className="flex items-center gap-1.5" aria-hidden>
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "h-1.5 rounded-full transition-all duration-300",
+            i === current ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/30"
+          )}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -203,15 +270,20 @@ export function BrowserIntegrationsSettings() {
           label="Magnet links"
           description="Open magnet links from other sites in torro. Browsers don’t say whether this is already set up, so register again if links don’t open here."
         >
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              if (askForMagnetLinks()) setMagnetAsked(true);
-            }}
-          >
-            {magnetAsked ? "Register again…" : "Register…"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {magnetAsked ? <MagnetTestLink className="text-sm" /> : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (!askForMagnetLinks()) return;
+                setMagnetAsked(true);
+                toast.message("Sent to your browser", { description: MAGNET_ASKED_TEXT });
+              }}
+            >
+              {magnetAsked ? "Register again…" : "Register…"}
+            </Button>
+          </div>
         </PrefRow>
       ) : null}
       {watch.supported ? (
@@ -248,6 +320,11 @@ export function BrowserIntegrationsSettings() {
           </PrefRow>
         </>
       ) : null}
+      <PrefRow label="Setup guide" description="Walk through these again, one step at a time.">
+        <Button size="sm" variant="ghost" onClick={showBrowserSetup}>
+          Show setup again…
+        </Button>
+      </PrefRow>
     </PrefSection>
   );
 }

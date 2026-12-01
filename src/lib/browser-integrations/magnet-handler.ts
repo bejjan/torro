@@ -22,6 +22,14 @@ export const MAGNET_HANDLER_ASKED_KEY = storageKey("magnet-handler-asked");
 export const PENDING_MAGNET_KEY = storageKey("pending-magnet");
 
 /**
+ * A harmless link to check the registration with: when torro is the handler,
+ * it opens torro with this in the Add dialog (and nothing is added unless the
+ * user clicks Add). The hash is all zeros, so no real torrent matches.
+ */
+export const MAGNET_TEST_LINK =
+  "magnet:?xt=urn:btih:0000000000000000000000000000000000000000&dn=torro+test+link";
+
+/**
  * The handler URL: this page with `?magnet=%s`. The browser fills in the link,
  * percent-encoded. Same origin as the page, as `registerProtocolHandler` requires.
  */

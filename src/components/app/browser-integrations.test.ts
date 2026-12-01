@@ -49,4 +49,16 @@ for (const file of ["preferences-dialog.tsx", "transmission-preferences.tsx", "q
   assert.match(watch, /const resume = useCallback\(async \(\) => \{[\s\S]*?handle\.requestPermission/);
 }
 
+// The wizard: one step per supported feature, art for each, and Settings can reopen it.
+{
+  const wizard = read("browser-integrations.tsx");
+  assert.match(wizard, /if \(magnetSupported\) steps\.push\("magnet"\);\s*if \(watch\.supported\) steps\.push\("folder"\);/);
+  assert.match(wizard, /step === "magnet" \? <MagnetArt \/> : <FolderArt \/>/);
+  assert.match(wizard, /onClick=\{showBrowserSetup\}/);
+  assert.match(wizard, /href=\{MAGNET_TEST_LINK\}/);
+}
+
+// The art moves only without reduced motion.
+assert.match(read("browser-integrations-art.module.css"), /@media \(prefers-reduced-motion: reduce\)/);
+
 console.log("browser integrations wiring tests passed");
