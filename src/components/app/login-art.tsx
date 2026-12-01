@@ -29,39 +29,40 @@ const HONOR_REDUCED_MOTION = false;
 const SHADE_SCALE = " .-:=+*%#";
 
 /**
- * Transmission's icon is photographic (chrome frame, glossy handle, shaded
- * arrow), so sampling it gives mush. This is a simplified version drawn on the
- * grid instead: the frame, the handle split by its strap, and the arrow.
+ * Transmission's icon is photographic (glossy handle, metal strap, shaded
+ * arrow), so sampling it gives mush. This is its mark drawn on the grid
+ * instead, without the page behind it: the handle, the strap in a lighter
+ * shade where it wraps the handle, and the arrow.
  */
 const TRANSMISSION = [
-  ".*#########      #########*.",
-  "*##########      ##########*",
-  "###########      ###########",
-  "*##########      ##########*",
-  ".*#########      #########*.",
-  " -##=                  =##- ",
-  " *#=                    =#* ",
-  " ##          ++          ## ",
-  " ##        .*##*.        ## ",
-  " ##       -%####%-       ## ",
-  " ##      :########:      ## ",
-  " ##         ####         ## ",
-  " ##         ####         ## ",
-  " ##         ####         ## ",
-  " ##         ####         ## ",
-  " ##         ####         ## ",
-  " ##         ####         ## ",
-  " ##         ####         ## ",
-  " ##     =##########=     ## ",
-  " ##      =########=      ## ",
-  " ##       =######=       ## ",
-  " ##        =####=        ## ",
-  " ##         =##=         ## ",
-  " ##          ==          ## ",
-  " *#=                    =#* ",
-  " -##=                  =##- ",
-  "  =######################=  ",
-  "   -*##################*-   ",
+  "      .::::::::::::::.      ",
+  "    =%#####::::::#####%=    ",
+  "  .%#######::::::#######%.  ",
+  "  %########::::::########%  ",
+  " :#########::::::#########: ",
+  " =#########::::::#########= ",
+  " -#########::::::#########- ",
+  "  =########::::::########=  ",
+  "   :%######::::::######%:   ",
+  "     -=****::::::****=-     ",
+  "           ::::::           ",
+  "           ::::::           ",
+  "           ::::::           ",
+  "           ::::::           ",
+  "           ::::::           ",
+  "           ######           ",
+  "           ######           ",
+  "           ######           ",
+  "           ######           ",
+  "           ######           ",
+  "       =***######***=       ",
+  "        %##########%        ",
+  "        .%########%.        ",
+  "         .%######%.         ",
+  "          .%####%.          ",
+  "           -####-           ",
+  "            -##-            ",
+  "             ::             ",
 ] as const;
 
 /**
