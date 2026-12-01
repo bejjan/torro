@@ -88,6 +88,7 @@ import {
   resolveRangeAnchor,
 } from "@/lib/deluge/selection";
 import { usedLocationPaths } from "@/lib/location-history";
+import { sharedReleaseFolder } from "@/lib/release-folder";
 import {
   beginNotifyAdd,
   cancelNotifyAdd,
@@ -1208,6 +1209,8 @@ function PropertiesPane({
   const maxDown = mixedField(items, (item) => item.options.max_download_speed);
   const maxUp = mixedField(items, (item) => item.options.max_upload_speed);
   const single = items.length === 1 ? items[0]! : null;
+  /** `/tv/Hou` → `/tv/House Of The Dragon`, when every torrent here names the same folder. */
+  const releaseFolder = sharedReleaseFolder(items.map((item) => item.label));
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -1226,6 +1229,7 @@ function PropertiesPane({
             onValueChange={(value) => onOptions({ download_location: value })}
             locations={locations}
             onForget={onForgetLocation}
+            releaseFolder={releaseFolder}
           />
         </div>
         <div className="grid gap-1">
@@ -1319,6 +1323,7 @@ function PropertiesPane({
                 onValueChange={(value) => onOptions({ move_completed_path: value })}
                 locations={locations}
                 onForget={onForgetLocation}
+                releaseFolder={releaseFolder}
               />
             </div>
           ) : null}
