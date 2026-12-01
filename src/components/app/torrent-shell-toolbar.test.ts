@@ -8,6 +8,8 @@ const shell = readFileSync(join(dir, "torrent-shell.tsx"), "utf8");
 const table = readFileSync(join(dir, "torrent-table.tsx"), "utf8");
 const brand = readFileSync(join(dir, "brand.tsx"), "utf8");
 const login = readFileSync(join(dir, "login-screen.tsx"), "utf8");
+const loginArt = readFileSync(join(dir, "login-art.tsx"), "utf8");
+const loginArtCss = readFileSync(join(dir, "login-art.module.css"), "utf8");
 
 const header = shell.slice(
   shell.indexOf("<header"),
@@ -295,14 +297,22 @@ assert.doesNotMatch(brand, /text-primary/);
 assert.doesNotMatch(login, /Connect torro/);
 assert.match(login, /minmax\(0,1fr\)/);
 assert.match(login, /min-w-0 max-w-\[25rem\]/);
-assert.match(login, /px-3 py-8 sm:px-4/);
+assert.match(login, /px-5 py-5 sm:px-8/);
+// Large screens split: the illustration on the left, the form first in the DOM and on small screens.
+assert.match(login, /lg:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1fr\)\]/);
+assert.match(login, /<main[\s\S]*<\/main>\s*<aside className="relative hidden[^"]*lg:order-first lg:block/);
+assert.match(login, /<LoginArt \/>/);
+assert.match(loginArt, /aria-hidden="true"/);
+assert.match(loginArtCss, /prefers-reduced-motion: reduce[\s\S]*animation: none/);
+assert.match(loginArtCss, /:global\(\.dark\) \.root/);
 assert.match(login, /aria-label=\{label\}/);
 assert.match(login, /label="Client"/);
 assert.match(login, /role="radiogroup"/);
 assert.match(login, /role="radio"/);
 assert.doesNotMatch(login, /RadioGroupItem/);
 assert.doesNotMatch(login, /sr-only/);
-assert.match(login, /<Brand markClassName="size-9" \/>[\s\S]*<Card /);
+assert.match(login, /<Brand markClassName="size-8"[^>]*\/>[\s\S]*<ThemeToggle \/>[\s\S]*<h1 /);
+assert.doesNotMatch(login, /<Card /);
 assert.match(login, /public\/clients\/deluge\.png/);
 assert.match(login, /public\/clients\/transmission\.png/);
 assert.match(login, /public\/clients\/qbittorrent\.png/);
