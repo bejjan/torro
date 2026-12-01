@@ -231,7 +231,7 @@ assert.match(shell, /selectedIds\.length \? `\$\{selectedIds\.length\.toLocaleSt
 // The line keeps its height when empty, so the sidebar does not jump as it shows and hides.
 // Shown as a snackbar at the bottom of the list, not in the sidebar or the phone sheet.
 assert.match(shell, /\{table\}\s*\{listSummary\}/);
-assert.match(shell, /role="status"\s+aria-live="polite"\s+className="pointer-events-none absolute bottom-4/);
+assert.match(shell, /role="status"\s+aria-live="polite"\s+data-slot="list-summary"\s+className="pointer-events-none absolute bottom-4/);
 assert.match(shell, /\{listSummaryText \? \(\s*<span className="rounded-full bg-popover/);
 assert.doesNotMatch(sidebarShell, /listSummary/);
 assert.doesNotMatch(shell, /<SheetTitle>Filters<\/SheetTitle>\s*\{listSummary\}/);
