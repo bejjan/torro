@@ -36,10 +36,14 @@ const read = (name: string) => readFileSync(join(here, name), "utf8");
   assert.match(add, /sourcesRef\.current = \{\s*addFiles,\s*addMagnets:/);
 }
 
-// Every client's Settings → Interface has the browser section.
+// Every client's Settings has torro's own page (not a section of Interface), hidden where it has nothing to show.
 for (const file of ["preferences-dialog.tsx", "transmission-preferences.tsx", "qbittorrent-preferences.tsx"]) {
-  assert.match(read(file), /<BrowserIntegrationsSettings \/>/, file);
+  const source = read(file);
+  assert.match(source, /<TorroPrefPage \/>/, file);
+  assert.match(source, /const torroPage = useTorroPrefPageAvailable\(\);/, file);
+  assert.doesNotMatch(source, /<BrowserIntegrationsSettings \/>/, file);
 }
+assert.match(read("pref-nav-icon.tsx"), /if \(pageId === "torro"\) return <TorroNavIcon \/>;/);
 
 // Folder permission is asked for only from a click, never on load.
 {

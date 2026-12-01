@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { BrowserIntegrationsSettings } from "@/components/app/browser-integrations";
+import {
+  TORRO_PREF_PAGE,
+  TorroPrefPage,
+  useTorroPrefPageAvailable,
+} from "@/components/app/browser-integrations";
 import { PrefNavIcon } from "@/components/app/pref-nav-icon";
 import {
   PREF_DIALOG_NAV_CLASS,
@@ -27,6 +31,8 @@ const NAV = [
   { id: "queue", label: "Queue" },
   { id: "network", label: "Network" },
   { id: "interface", label: "Interface" },
+  // torro's own settings (this browser), shown only where there are some.
+  TORRO_PREF_PAGE,
 ];
 
 export function TransmissionPreferences({
@@ -39,6 +45,7 @@ export function TransmissionPreferences({
   onWebConfigChange?: (web: Record<string, unknown>) => void;
 }) {
   const [page, setPage] = useState("downloads");
+  const torroPage = useTorroPrefPageAvailable();
   const [core, setCore] = useState<Record<string, unknown>>({});
   const [coreSaved, setCoreSaved] = useState<Record<string, unknown>>({});
   const [web, setWeb] = useState<Record<string, unknown>>({});
@@ -94,7 +101,7 @@ export function TransmissionPreferences({
     <>
       <div className={PREF_DIALOG_SPLIT_CLASS}>
         <nav className={PREF_DIALOG_NAV_CLASS}>
-          {NAV.map((item) => (
+          {NAV.filter((item) => torroPage || item.id !== TORRO_PREF_PAGE.id).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -326,6 +333,7 @@ export function TransmissionPreferences({
                 </PrefSection>
               </PrefPage>
             ) : null}
+            {page === TORRO_PREF_PAGE.id ? <TorroPrefPage /> : null}
             {page === "interface" ? (
               <PrefPage title="Interface" description="How torro looks while connected to Transmission.">
                 <PrefSection title="Appearance">
@@ -362,7 +370,6 @@ export function TransmissionPreferences({
                     }}
                   />
                 </PrefSection>
-                <BrowserIntegrationsSettings />
               </PrefPage>
             ) : null}
           </div>

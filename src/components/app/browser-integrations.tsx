@@ -4,7 +4,7 @@ import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { AppWindow, Check, Download, FolderInput, Magnet } from "lucide-react";
 import { AppArt, ArtPanel, FolderArt } from "@/components/app/browser-integrations-art";
 import { useWatchFolder, type WatchFolderApi } from "@/components/app/watch-folder";
-import { PrefRow, PrefSection, PrefSwitch } from "@/components/app/pref-ui";
+import { PrefPage, PrefRow, PrefSection, PrefSwitch } from "@/components/app/pref-ui";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,12 +26,12 @@ import {
   shouldOfferIntegrations,
   wasIntegrationsPromptShown,
 } from "@/lib/browser-integrations/prefs";
-import { browserEnv, supportsAppInstall } from "@/lib/browser-integrations/support";
+import { browserEnv, supportsAppInstall, supportsWatchFolder } from "@/lib/browser-integrations/support";
 import { cn } from "@/lib/utils";
 
 const APP_TITLE = "Install torro as an app";
 const APP_TEXT = "torro gets its own window, and your downloaded torrents open straight in it.";
-const WATCH_TITLE = "Watch a folder for .torrent files";
+const WATCH_TITLE = "Watch folder";
 const WATCH_TEXT =
   "Pick a folder you save .torrent files to. When a new one lands there, torro shows it in the sidebar with a blue dot, ready to add.";
 /**
@@ -74,16 +74,16 @@ function AppBenefits() {
   const items: { icon: ReactNode; text: string }[] = [
     {
       icon: <Download />,
-      text: `Downloaded .torrent files open in torro: click one in Chrome’s downloads, or double-click it in ${words.files}.`,
+      text: "Downloaded .torrent files open in torro.",
     },
-    { icon: <Magnet />, text: "Magnet links on other sites open in torro too." },
-    { icon: <AppWindow />, text: `Its own window and icon in ${words.dock}, apart from your browser tabs.` },
+    { icon: <Magnet />, text: "Magnet links on other sites open in torro." },
+    { icon: <AppWindow />, text: `Its own window and icon in ${words.dock}.` },
   ];
   return (
     <ul className="grid gap-2">
       {items.map((item) => (
         <li key={item.text} className="flex min-w-0 items-start gap-2.5 text-sm leading-snug">
-          <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary [&_svg]:size-3.5">
+          <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-foreground [&_svg]:size-3.5">
             {item.icon}
           </span>
           <span className="min-w-0">{item.text}</span>
@@ -151,9 +151,8 @@ export function showBrowserSetup() {
 /**
  * Asked once, after signing in: a short wizard with a step for installing torro
  * as an app (which opens .torrent files and magnet links) and a step for
- * watching a folder. Each step shows only where
- * this browser can do it; with neither, the wizard never opens. Closing it any
- * way (Not now, Done, Escape) is remembered.
+ * watching a folder. Each step shows only where this browser can do it; with
+ * neither, the wizard never opens. Closing it any way (Done, Escape) is remembered.
  */
 export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
   const app = useAppInstall();
@@ -201,7 +200,6 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
     setOpen(false);
   };
   const folderChosen = watch.status !== "none" && watch.status !== "unsupported" && watch.status !== "loading";
-  const done = step === "app" ? app.justInstalled : folderChosen;
   const forward = () => (last ? close() : setIndex(current + 1));
 
   return (
@@ -219,9 +217,6 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
         >
           <ArtPanel>{step === "app" ? <AppArt /> : <FolderArt />}</ArtPanel>
           <DialogHeader className="gap-1.5 px-0.5">
-            <p className="text-xs font-medium text-muted-foreground">
-              {steps.length > 1 ? `Browser setup · Step ${current + 1} of ${steps.length}` : "Browser setup"}
-            </p>
             <DialogTitle>{step === "app" ? APP_TITLE : WATCH_TITLE}</DialogTitle>
             <DialogDescription className="leading-relaxed">{step === "app" ? APP_TEXT : WATCH_TEXT}</DialogDescription>
           </DialogHeader>
@@ -252,24 +247,19 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
             )}
           </div>
         </div>
-        <DialogFooter className="mx-0 mb-0 flex-row items-center justify-between gap-2 sm:justify-between">
-          <StepDots count={steps.length} current={current} />
-          <div className="flex items-center gap-2">
+        {/* Back on the left, the step dots centered, Next (Done on the last step) on the right. */}
+        <DialogFooter className="mx-0 mb-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div className="justify-self-start">
             {current > 0 ? (
               <Button variant="ghost" onClick={() => setIndex(current - 1)}>
                 Back
               </Button>
-            ) : (
-              <Button variant="ghost" onClick={close}>
-                Not now
-              </Button>
-            )}
-            {done || steps.length > 1 ? (
-              <Button variant={done ? "default" : "outline"} onClick={forward}>
-                {done ? (last ? "Done" : "Next") : "Skip"}
-              </Button>
             ) : null}
           </div>
+          <StepDots count={steps.length} current={current} />
+          <Button className="justify-self-end" onClick={forward}>
+            {last ? "Done" : "Next"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -336,8 +326,28 @@ function folderDescription(watch: WatchFolderApi): string {
   }
 }
 
+/** Settings' own page for torro, next to the client's pages. */
+export const TORRO_PREF_PAGE = { id: "torro", label: "torro" } as const;
+
+/** Whether the torro page has anything to show in this browser. */
+export function useTorroPrefPageAvailable(): boolean {
+  const [available] = useState(() => {
+    const env = browserEnv();
+    return supportsAppInstall(env) || supportsWatchFolder(env);
+  });
+  return available;
+}
+
+export function TorroPrefPage() {
+  return (
+    <PrefPage title="torro" description="How torro works with this browser.">
+      <BrowserIntegrationsSettings />
+    </PrefPage>
+  );
+}
+
 /**
- * Settings → Interface: install torro as an app, choose, change or remove the
+ * Settings → torro: install torro as an app, choose, change or remove the
  * watched folder or turn watching off, and open the setup wizard again. Shows only what this browser
  * supports, and nothing at all where it supports neither.
  */
@@ -355,7 +365,7 @@ export function BrowserIntegrationsSettings() {
       {watch.supported ? (
         <>
           <PrefSwitch
-            label="Watch a folder"
+            label="Watch folder"
             description={`Show new .torrent files from a folder in the sidebar, ready to add. ${WATCH_HINT}`}
             checked={hasFolder && watch.enabled}
             onChange={(on) => {
