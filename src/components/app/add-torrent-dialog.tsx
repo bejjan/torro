@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Bell, ChevronDown, ChevronRight, File, Link, Loader2, Magnet, Plus, X } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronRight, File, Link, Loader2, Magnet, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { FileKindIcon, FolderTreeIcon } from "@/components/app/file-tree-icons";
 import { NotifyTestButton } from "@/components/app/notify-test-button";
@@ -89,6 +89,14 @@ import {
   type TorrentInfoDir,
   type TorrentInfoNode,
 } from "@/lib/deluge/files-tree";
+import {
+  ADD_SOURCE_LABELS,
+  ADD_SOURCE_MENU_LABELS,
+  ADD_SOURCES,
+  readAddSource,
+  writeAddSource,
+  type AddSource,
+} from "@/lib/deluge/add-source";
 import { DEFAULT_ADD_TORRENT_LABEL } from "@/lib/deluge/escape-selection";
 import {
   idsBetween,
@@ -142,11 +150,12 @@ function AddErrorAlert({
   );
 }
 
-/**
- * The sidebar names its three add rows by source: file, magnet, URL. Each opens a
- * dialog (the file picker, or a prompt), so each ends in an ellipsis.
- */
-const SIDEBAR_ADD_FILE_LABEL = "Add file…";
+/** Each source's icon, on the sidebar button and in the source menu. */
+const ADD_SOURCE_ICONS: Record<AddSource, ReactNode> = {
+  file: <File />,
+  magnet: <Magnet />,
+  url: <Link />,
+};
 
 /** Ways in from outside the dialog: the watched folder and an opened magnet link. */
 export type AddTorrentSources = {
@@ -198,6 +207,8 @@ export function AddTorrentDialog({
   const [queue, setQueue] = useState<PendingAdd[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sourcePrompt, setSourcePrompt] = useState<"magnet" | "url" | null>(null);
+  /** What the add button (and the add shortcut) does: File until another source is picked. */
+  const [defaultSource, setDefaultSource] = useState<AddSource>(readAddSource);
   const [defaults, setDefaults] = useState<PendingAddDefaults>(() =>
     emptyDefaults(defaultPath, false)
   );
@@ -220,9 +231,26 @@ export function AddTorrentDialog({
     onSourceMenuOpenChange?.(next);
   }
 
-  function pickDefaultAdd() {
-    fileInputRef.current?.click();
+  function runSource(source: AddSource) {
+    if (source === "file") fileInputRef.current?.click();
+    else setSourcePrompt(source);
   }
+
+  /** The add button's main part and the add shortcut: the chosen source. */
+  function pickDefaultAdd() {
+    runSource(defaultSource);
+  }
+
+  /** A source picked from the menu: run it, and make it the button's default. */
+  function chooseSource(source: AddSource) {
+    setDefaultSource(source);
+    writeAddSource(source);
+    // The file picker has to open inside the click; a prompt opens once the menu has closed.
+    if (source === "file") runSource("file");
+    else queueMicrotask(() => runSource(source));
+  }
+
+  const sidebarLabel = ADD_SOURCE_LABELS[defaultSource];
 
   // Expose the default add action to the parent. Set after commit: React
   // forbids writing refs during render.
@@ -773,6 +801,7 @@ export function AddTorrentDialog({
       }}
     />
     {open ? (
+    <SidebarAddRow enabled={sidebar} source={defaultSource} onPick={chooseSource}>
     <Popover
       open={open}
       onOpenChange={(next, details) => {
@@ -790,14 +819,14 @@ export function AddTorrentDialog({
       <PopoverTrigger
         render={
           sidebar ? (
-            <button type="button" className={SIDEBAR_NAV_ITEM_CLASS} />
+            <button type="button" className={cn(SIDEBAR_NAV_ITEM_CLASS, SIDEBAR_ADD_MAIN_CLASS)} />
           ) : (
             <Button type="button" className={triggerClass} title={label} aria-label={label} />
           )
         }
       >
         {sidebar ? (
-          <SidebarNavItemContent icon={<File />} label={SIDEBAR_ADD_FILE_LABEL} hint={shortcutHint} />
+          <SidebarNavItemContent icon={ADD_SOURCE_ICONS[defaultSource]} label={sidebarLabel} hint={shortcutHint} />
         ) : (
           <>
             <Plus />
@@ -809,7 +838,7 @@ export function AddTorrentDialog({
         side={sidebar ? "right" : undefined}
         align={sidebar ? "start" : "end"}
         sideOffset={sidebar ? 8 : undefined}
-        // Beside the sidebar, its top a little above the Add file row.
+        // Beside the sidebar, its top a little above the add button.
         alignOffset={sidebar ? -40 : undefined}
         className={cn(ADD_POPOVER_CLASS, advancedOpen && ADD_POPOVER_ADVANCED_HEIGHT)}
         initialFocus={locationInputRef}
@@ -887,14 +916,18 @@ export function AddTorrentDialog({
         </form>
       </PopoverContent>
     </Popover>
+    </SidebarAddRow>
     ) : sidebar ? (
-    <SidebarNavItem
-      icon={<File />}
-      label={SIDEBAR_ADD_FILE_LABEL}
-      hint={shortcutHint}
-      title={shortcutHint ? `${SIDEBAR_ADD_FILE_LABEL} (${shortcutHint})` : SIDEBAR_ADD_FILE_LABEL}
-      onClick={pickDefaultAdd}
-    />
+    <SidebarAddRow enabled source={defaultSource} onPick={chooseSource}>
+      <SidebarNavItem
+        icon={ADD_SOURCE_ICONS[defaultSource]}
+        label={sidebarLabel}
+        hint={shortcutHint}
+        title={shortcutHint ? `${sidebarLabel} (${shortcutHint})` : sidebarLabel}
+        className={SIDEBAR_ADD_MAIN_CLASS}
+        onClick={pickDefaultAdd}
+      />
+    </SidebarAddRow>
     ) : (
     <div className="inline-flex items-center">
       <Button
@@ -921,21 +954,11 @@ export function AddTorrentDialog({
           <ChevronDown />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
-          <AddSourceMenuItems
-            onPickFiles={pickDefaultAdd}
-            onPickMagnet={() => setSourcePrompt("magnet")}
-            onPickUrl={() => setSourcePrompt("url")}
-          />
+          <AddSourceMenuItems current={defaultSource} onPick={chooseSource} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
     )}
-    {sidebar ? (
-      <>
-        <SidebarNavItem icon={<Magnet />} label="Add magnet…" onClick={() => setSourcePrompt("magnet")} />
-        <SidebarNavItem icon={<Link />} label="Add from URL…" onClick={() => setSourcePrompt("url")} />
-      </>
-    ) : null}
     {windowFileDrag && !open
       ? createPortal(
           // A portal: the sidebar's glass (backdrop-filter) would otherwise contain this fixed layer.
@@ -962,27 +985,65 @@ export function AddTorrentDialog({
   );
 }
 
-function AddSourceMenuItems({
-  onPickFiles,
-  onPickMagnet,
-  onPickUrl,
-}: {
-  onPickFiles: () => void;
-  onPickMagnet: () => void;
-  onPickUrl: () => void;
-}) {
+/** File, magnet link or URL; the add button's current default is checked. */
+function AddSourceMenuItems({ current, onPick }: { current: AddSource; onPick: (source: AddSource) => void }) {
   return (
     <>
-      <DropdownMenuItem onClick={onPickFiles}>
-        <File /> File
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => queueMicrotask(onPickMagnet)}>
-        <Magnet /> Magnet
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => queueMicrotask(onPickUrl)}>
-        <Link /> URL
-      </DropdownMenuItem>
+      {ADD_SOURCES.map((source) => (
+        <DropdownMenuItem key={source} onClick={() => onPick(source)}>
+          {ADD_SOURCE_ICONS[source]} {ADD_SOURCE_MENU_LABELS[source]}
+          {source === current ? <Check className="ml-auto text-muted-foreground" aria-label="Default" /> : null}
+        </DropdownMenuItem>
+      ))}
     </>
+  );
+}
+
+/** Room at the right of the sidebar add button for the source menu's chevron. */
+const SIDEBAR_ADD_MAIN_CLASS = "pr-8";
+
+/**
+ * The sidebar's add button: one row whose main part runs the chosen source
+ * (File by default) and a chevron at its right end that picks another one,
+ * which then becomes the default.
+ */
+function SidebarAddRow({
+  enabled,
+  source,
+  onPick,
+  children,
+}: {
+  /** False for the toolbar variant, which has its own split button. */
+  enabled: boolean;
+  source: AddSource;
+  onPick: (source: AddSource) => void;
+  children: ReactNode;
+}) {
+  if (!enabled) return <>{children}</>;
+  return (
+    <div className="relative min-w-0" data-slot="sidebar-add">
+      {children}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              // Centered with auto margins, not a translate: the button's pressed state sets its own translate.
+              className="absolute inset-y-0 right-1 my-auto text-muted-foreground hover:bg-sidebar-accent hover:text-foreground aria-expanded:bg-sidebar-accent aria-expanded:text-foreground"
+              aria-label="Choose how to add a torrent"
+              title="File, magnet link or URL"
+            />
+          }
+        >
+          <ChevronDown />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-44">
+          <AddSourceMenuItems current={source} onPick={onPick} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
