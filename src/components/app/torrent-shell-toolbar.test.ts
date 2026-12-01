@@ -303,11 +303,15 @@ assert.match(login, /lg:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1fr\)\]/);
 assert.match(login, /<main[\s\S]*<\/main>\s*<aside className="relative hidden[^"]*lg:order-first lg:block/);
 assert.match(login, /<LoginArt \/>/);
 assert.match(loginArt, /aria-hidden="true"/);
-assert.match(loginArtCss, /prefers-reduced-motion: reduce[\s\S]*animation: none/);
-// The pieces animate from script: skip that under reduced motion and stop on unmount.
-assert.match(loginArt, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
-assert.match(loginArt, /if \(reduce\.matches \|\| !root\) return;/);
-assert.match(loginArt, /animation\.cancel\(\)/);
+// Reduced motion is ignored for now, behind one switch that restores it.
+assert.match(loginArt, /const HONOR_REDUCED_MOTION = false;/);
+assert.match(loginArt, /if \(HONOR_REDUCED_MOTION && reduce\.matches\)/);
+// Drawn on canvases from one animation loop, which stops on unmount and when hidden below lg.
+assert.match(loginArt, /<canvas ref=\{grid\}/);
+assert.match(loginArt, /cancelAnimationFrame\(frame\);\s*sizeObserver\.disconnect\(\);/);
+assert.match(loginArt, /width === 0 \|\| height === 0/);
+// The slideshow: torro, then each client.
+assert.match(loginArt, /"\/logo\.svg", "\/clients\/deluge\.png", "\/clients\/transmission\.png", "\/clients\/qbittorrent\.png"/);
 assert.match(loginArtCss, /:global\(\.dark\) \.root/);
 assert.match(login, /aria-label=\{label\}/);
 assert.match(login, /label="Client"/);

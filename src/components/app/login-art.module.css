@@ -1,80 +1,28 @@
 /*
  * The sign-in screen's illustration. Decorative only; everything here can be
- * replaced together with login-art.tsx.
+ * replaced together with login-art.tsx, which draws the art on the canvases.
  */
 
 .root {
-  --art-brand: #ff0020;
-  /* The highlight that sweeps across the finished T. */
-  --art-shine: #ff8595;
   --art-bg: oklch(0.972 0.004 20);
-  --art-ink: oklch(0.2 0.01 20);
   position: absolute;
   inset: 0;
   overflow: hidden;
   background:
     radial-gradient(120% 80% at 50% 45%, oklch(1 0 0 / 0.7), transparent 70%),
     var(--art-bg);
-  color: var(--art-ink);
 }
 
 :global(.dark) .root {
   --art-bg: oklch(0.175 0.006 20);
-  --art-shine: #ffb3bd;
-  --art-ink: oklch(0.96 0.005 20);
   background:
     radial-gradient(120% 80% at 50% 45%, oklch(0.24 0.02 20 / 0.9), transparent 70%),
     var(--art-bg);
 }
 
-.svg {
+.canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-/* Empty slots of the piece map. */
-.cell,
-.twinkle {
-  fill: currentColor;
-  opacity: 0.045;
-}
-
-:global(.dark) .cell,
-:global(.dark) .twinkle {
-  opacity: 0.06;
-}
-
-/* The T's slots before their piece has arrived. */
-.slot {
-  fill: var(--art-brand);
-  opacity: 0.14;
-}
-
-/*
- * Pieces of the T. Without script, or under reduced motion, they stay put and
- * the T is complete; LoginArt animates them with the Web Animations API.
- */
-.piece {
-  fill: var(--art-brand);
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* A few empty slots flicker, like peers offering pieces of other files. */
-.twinkle {
-  animation: twinkle 7s ease-in-out infinite;
-}
-
-@keyframes twinkle {
-  50% {
-    opacity: 0.13;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .root * {
-    animation: none !important;
-  }
 }
