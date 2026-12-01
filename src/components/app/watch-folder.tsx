@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { File as FileIcon, FolderInput, X } from "lucide-react";
+import { File as FileIcon, FolderInput, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { SIDEBAR_NAV_ITEM_CLASS, SidebarNavItemContent } from "@/components/app/sidebar-nav-item";
 import { Button } from "@/components/ui/button";
@@ -485,10 +485,26 @@ function WatchFolderList({
   const name = watch.folderName ?? "the folder";
   return (
     <>
-      <div className="flex min-w-0 items-center gap-2 border-b px-3 py-2.5">
-        <PopoverTitle className="min-w-0 flex-1 truncate text-sm font-medium">
+      {/* The folder's icon and name; hovering the title shows a pencil to choose another folder. */}
+      <div className="group/title flex min-w-0 items-center gap-2 border-b py-2 pr-2 pl-3" data-slot="watch-folder-title">
+        <FolderInput className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <PopoverTitle className="min-w-0 truncate text-sm font-medium">
           {files.length ? `New in ${name}` : name}
         </PopoverTitle>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          // Always in the layout, so showing it does not move the title.
+          className="shrink-0 text-muted-foreground opacity-0 group-hover/title:opacity-100 hover:text-foreground focus-visible:opacity-100"
+          aria-label="Change folder"
+          title="Change folder"
+          onClick={() => {
+            onClose();
+            void watch.chooseFolder();
+          }}
+        >
+          <Pencil />
+        </Button>
       </div>
       {watch.error ? (
         <p className="px-3 py-4 text-sm text-muted-foreground">{watch.error}</p>
