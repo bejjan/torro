@@ -104,26 +104,33 @@ function AppHowTo({ app }: { app: AppInstall }) {
     );
   }
   return (
+    <HowToBox>
+      <HowToStep n={1}>
+        {app.canInstall ? (
+          <span className="grid justify-items-start gap-1.5">
+            <span>Install torro. Chrome asks you to confirm.</span>
+            <Button size="sm" onClick={() => void promptInstall()}>
+              <AppWindow /> Install torro…
+            </Button>
+          </span>
+        ) : (
+          <>
+            In Chrome, click the install icon at the right end of the address bar, or open the ⋮ menu and choose
+            Cast, save and share → Install page as app. If torro is installed already, open it from {words.dock}.
+          </>
+        )}
+      </HowToStep>
+      <HowToStep n={2}>To open every .torrent file with torro: {words.makeDefault}</HowToStep>
+    </HowToBox>
+  );
+}
+
+/** A small box of numbered steps, on the wizard's steps. */
+function HowToBox({ children }: { children: ReactNode }) {
+  return (
     <div className="grid gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5">
       <p className="text-xs font-medium text-muted-foreground">How to</p>
-      <ol className="grid gap-2 text-xs leading-relaxed text-muted-foreground">
-        <HowToStep n={1}>
-          {app.canInstall ? (
-            <span className="grid justify-items-start gap-1.5">
-              <span>Install torro. Chrome asks you to confirm.</span>
-              <Button size="sm" onClick={() => void promptInstall()}>
-                <AppWindow /> Install torro…
-              </Button>
-            </span>
-          ) : (
-            <>
-              In Chrome, click the install icon at the right end of the address bar, or open the ⋮ menu and choose
-              Cast, save and share → Install page as app. If torro is installed already, open it from {words.dock}.
-            </>
-          )}
-        </HowToStep>
-        <HowToStep n={2}>To open every .torrent file with torro: {words.makeDefault}</HowToStep>
-      </ol>
+      <ol className="grid gap-2 text-xs leading-relaxed text-muted-foreground">{children}</ol>
     </div>
   );
 }
@@ -238,11 +245,17 @@ export function BrowserIntegrationsDialog({ ready }: { ready: boolean }) {
                 </button>
               </StepDone>
             ) : (
-              <div className="grid justify-items-start gap-2">
+              <div className="grid justify-items-start gap-4">
                 <Button onClick={() => void watch.chooseFolder()}>
                   <FolderInput /> Choose a folder…
                 </Button>
-                <p className="text-xs leading-relaxed text-muted-foreground">{WATCH_HINT}</p>
+                <HowToBox>
+                  <HowToStep n={1}>
+                    Browsers don’t allow the Downloads folder itself. In Chrome, open Settings → Downloads →
+                    Location and pick a folder inside Downloads, such as Torrents.
+                  </HowToStep>
+                  <HowToStep n={2}>Choose that folder here. New .torrent files you download land in it.</HowToStep>
+                </HowToBox>
               </div>
             )}
           </div>
