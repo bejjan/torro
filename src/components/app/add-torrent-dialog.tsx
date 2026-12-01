@@ -7,6 +7,11 @@ import { FileKindIcon, FolderTreeIcon } from "@/components/app/file-tree-icons";
 import { NotifyTestButton } from "@/components/app/notify-test-button";
 import { FilePrioritySelect } from "@/components/app/file-priority-select";
 import { LocationInput } from "@/components/app/location-input";
+import {
+  SIDEBAR_NAV_ITEM_CLASS,
+  SidebarNavItem,
+  SidebarNavItemContent,
+} from "@/components/app/sidebar-nav-item";
 import { UnitInput } from "@/components/app/unit-input";
 import { PREF_DIALOG_SPLIT_CLASS } from "@/components/app/pref-ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -132,6 +137,8 @@ function AddErrorAlert({
   );
 }
 
+/** The sidebar names its three add rows by source: file, magnet, URL. */
+const SIDEBAR_ADD_FILE_LABEL = "Add file";
 const ADD_TOOLBAR_TRIGGER_CLASS = "h-8 min-w-0 shrink-0 px-2 xl:shrink xl:px-2.5";
 
 export function AddTorrentDialog({
@@ -144,6 +151,8 @@ export function AddTorrentDialog({
   existingTorrentIds,
   label = DEFAULT_ADD_TORRENT_LABEL,
   onAdded,
+  variant = "toolbar",
+  shortcutHint,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -156,7 +165,17 @@ export function AddTorrentDialog({
   existingTorrentIds?: readonly string[];
   label?: string;
   onAdded?: () => void;
+  /**
+   * `toolbar`: icon button with a menu of sources, growing a label on wide screens.
+   * `sidebar`: rows of the sidebar's list (Add file, Add magnet, Add from URL),
+   * the add form opening to the right of the sidebar.
+   */
+  variant?: "toolbar" | "sidebar";
+  /** The add shortcut (⌘D), shown at the end of the sidebar row. */
+  shortcutHint?: string;
 }) {
+  const sidebar = variant === "sidebar";
+  const triggerClass = ADD_TOOLBAR_TRIGGER_CLASS;
   const [queue, setQueue] = useState<PendingAdd[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sourcePrompt, setSourcePrompt] = useState<"magnet" | "url" | null>(null);
@@ -685,19 +704,26 @@ export function AddTorrentDialog({
     >
       <PopoverTrigger
         render={
-          <Button
-            type="button"
-            className={ADD_TOOLBAR_TRIGGER_CLASS}
-            title={label}
-            aria-label={label}
-          />
+          sidebar ? (
+            <button type="button" className={SIDEBAR_NAV_ITEM_CLASS} />
+          ) : (
+            <Button type="button" className={triggerClass} title={label} aria-label={label} />
+          )
         }
       >
-        <Plus />
-        <span className="hidden xl:inline">{label}</span>
+        {sidebar ? (
+          <SidebarNavItemContent icon={<File />} label={SIDEBAR_ADD_FILE_LABEL} hint={shortcutHint} />
+        ) : (
+          <>
+            <Plus />
+            <span className="hidden xl:inline">{label}</span>
+          </>
+        )}
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        side={sidebar ? "right" : undefined}
+        align={sidebar ? "start" : "end"}
+        sideOffset={sidebar ? 8 : undefined}
         className={ADD_POPOVER_CLASS}
         initialFocus={locationInputRef}
       >
@@ -773,11 +799,19 @@ export function AddTorrentDialog({
         </form>
       </PopoverContent>
     </Popover>
+    ) : sidebar ? (
+    <SidebarNavItem
+      icon={<File />}
+      label={SIDEBAR_ADD_FILE_LABEL}
+      hint={shortcutHint}
+      title={shortcutHint ? `${SIDEBAR_ADD_FILE_LABEL} (${shortcutHint})` : SIDEBAR_ADD_FILE_LABEL}
+      onClick={pickDefaultAdd}
+    />
     ) : (
     <div className="inline-flex items-center">
       <Button
         type="button"
-        className={cn(ADD_TOOLBAR_TRIGGER_CLASS, "rounded-r-none")}
+        className={cn(triggerClass, "rounded-r-none")}
         title={label}
         aria-label={label}
         onClick={pickDefaultAdd}
@@ -790,7 +824,7 @@ export function AddTorrentDialog({
           render={
             <Button
               type="button"
-              className="h-8 rounded-l-none border-l border-primary-foreground/25 px-1.5"
+              className="h-8 rounded-l-none border-transparent border-l-primary-foreground/25 px-1.5"
               aria-label="More ways to add a torrent"
               title="Magnet or URL"
             />
@@ -808,6 +842,12 @@ export function AddTorrentDialog({
       </DropdownMenu>
     </div>
     )}
+    {sidebar ? (
+      <>
+        <SidebarNavItem icon={<Magnet />} label="Add magnet" onClick={() => setSourcePrompt("magnet")} />
+        <SidebarNavItem icon={<Link />} label="Add from URL" onClick={() => setSourcePrompt("url")} />
+      </>
+    ) : null}
     <SourcePromptDialog
       kind={sourcePrompt}
       onClose={() => setSourcePrompt(null)}
