@@ -410,9 +410,10 @@ export function WatchFolderButton({
   if (watch.status !== "watching" && watch.status !== "error") return null;
 
   const count = watch.newFiles.length;
-  const label = watch.folderName ?? "Watched folder";
+  const label = "Watch folder";
   const ariaLabel = count ? `${label}: ${count} new torrent file${count === 1 ? "" : "s"}` : label;
-  const title = `Watching “${label}” for .torrent files`;
+  // The row says what it is; the folder's name is in its tooltip and the foldout's title.
+  const title = `Watching “${watch.folderName ?? "a folder"}” for .torrent files`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
