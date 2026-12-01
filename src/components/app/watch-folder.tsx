@@ -1,0 +1,541 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { File as FileIcon, FolderInput, X } from "lucide-react";
+import { toast } from "sonner";
+import { SIDEBAR_NAV_ITEM_CLASS, SidebarNavItemContent } from "@/components/app/sidebar-nav-item";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import {
+  WATCH_FOLDER_SEEN_KEY,
+  readWatchFolderEnabled,
+  writeWatchFolderEnabled,
+} from "@/lib/browser-integrations/prefs";
+import { browserEnv, supportsWatchFolder } from "@/lib/browser-integrations/support";
+import { formatBytes } from "@/lib/deluge/format";
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "@/lib/storage";
+import {
+  clearWatchFolderHandle,
+  loadWatchFolderHandle,
+  saveWatchFolderHandle,
+  type WatchDirectoryHandle,
+} from "@/lib/watch-folder/handle-store";
+import {
+  EMPTY_SEEN_INDEX,
+  WATCH_OBSERVED_POLL_MS,
+  WATCH_POLL_MS,
+  WatchFolderScanner,
+  formatFileAge,
+  parseSeenIndex,
+  serializeSeenIndex,
+  type WatchedFile,
+} from "@/lib/watch-folder/scan";
+import { cn } from "@/lib/utils";
+
+/**
+ * - `unsupported`: no folder picker here, or a phone; nothing about the feature shows.
+ * - `loading`: reading the saved folder.
+ * - `none`: no folder chosen. `off`: a folder, but watching is turned off.
+ * - `needs-permission`: the browser wants a click before torro may read the folder again.
+ * - `error`: the folder could not be read (deleted, moved).
+ */
+export type WatchFolderStatus =
+  | "unsupported"
+  | "loading"
+  | "none"
+  | "off"
+  | "needs-permission"
+  | "watching"
+  | "error";
+
+export type WatchFolderApi = {
+  supported: boolean;
+  status: WatchFolderStatus;
+  folderName: string | null;
+  enabled: boolean;
+  newFiles: readonly WatchedFile<File>[];
+  error: string | null;
+  /** Open the folder picker. Resolves false when the user cancels. Call from a click. */
+  chooseFolder: () => Promise<boolean>;
+  /** Ask the browser to let torro read the folder again. Call from a click. */
+  resume: () => Promise<void>;
+  /** Forget the folder and what was seen in it. */
+  forget: () => Promise<void>;
+  setEnabled: (enabled: boolean) => void;
+  dismiss: (keys: readonly string[]) => void;
+  markAllSeen: () => void;
+  /** Read new files and mark them seen, for the Add dialog. */
+  takeFiles: (keys: readonly string[]) => Promise<File[]>;
+};
+
+type DirectoryPicker = (options?: {
+  id?: string;
+  mode?: "read" | "readwrite";
+  startIn?: string;
+}) => Promise<WatchDirectoryHandle>;
+
+type FolderObserver = { observe(handle: unknown): Promise<void>; disconnect(): void };
+type FolderObserverCtor = new (callback: () => void) => FolderObserver;
+
+const UNSUPPORTED: WatchFolderApi = {
+  supported: false,
+  status: "unsupported",
+  folderName: null,
+  enabled: false,
+  newFiles: [],
+  error: null,
+  chooseFolder: async () => false,
+  resume: async () => {},
+  forget: async () => {},
+  setEnabled: () => {},
+  dismiss: () => {},
+  markAllSeen: () => {},
+  takeFiles: async () => [],
+};
+
+const WatchFolderContext = createContext<WatchFolderApi>(UNSUPPORTED);
+
+export function useWatchFolder(): WatchFolderApi {
+  return useContext(WatchFolderContext);
+}
+
+const seenStore = {
+  load: () => parseSeenIndex(readLocalStorage(WATCH_FOLDER_SEEN_KEY)),
+  save: (index: Parameters<typeof serializeSeenIndex>[0]) =>
+    writeLocalStorage(WATCH_FOLDER_SEEN_KEY, serializeSeenIndex(index)),
+};
+
+function errorName(error: unknown): string {
+  return error && typeof error === "object" && "name" in error ? String(error.name) : "";
+}
+
+async function readPermission(handle: WatchDirectoryHandle): Promise<PermissionState> {
+  try {
+    return (await handle.queryPermission?.({ mode: "read" })) ?? "granted";
+  } catch {
+    return "prompt";
+  }
+}
+
+/**
+ * Watches one folder for new `.torrent` files while the tab is visible, where
+ * the browser has a folder picker. Scans every few seconds, or when a folder
+ * observer reports a change where the browser has one.
+ */
+export function WatchFolderProvider({ children }: { children: ReactNode }) {
+  const [supported] = useState(() => supportsWatchFolder(browserEnv()));
+  const [loaded, setLoaded] = useState(false);
+  const [handle, setHandle] = useState<WatchDirectoryHandle | null>(null);
+  const [permission, setPermission] = useState<PermissionState | null>(null);
+  const [enabled, setEnabledState] = useState(() => readWatchFolderEnabled());
+  const [newFiles, setNewFiles] = useState<readonly WatchedFile<File>[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const scannerRef = useRef<WatchFolderScanner<File> | null>(null);
+
+  useEffect(() => {
+    if (!supported) return;
+    let cancelled = false;
+    void (async () => {
+      const saved = await loadWatchFolderHandle();
+      const state = saved ? await readPermission(saved) : null;
+      if (cancelled) return;
+      setHandle(saved);
+      setPermission(state);
+      setLoaded(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supported]);
+
+  const watching = Boolean(handle) && enabled && permission === "granted";
+
+  useEffect(() => {
+    if (!handle || !watching) return;
+    const scanner = new WatchFolderScanner<File>(
+      handle,
+      seenStore,
+      (fresh) => setNewFiles(fresh),
+      (scanError) => {
+        const name = errorName(scanError);
+        if (name === "NotAllowedError" || name === "SecurityError") {
+          void readPermission(handle).then(setPermission);
+          return;
+        }
+        setError(
+          name === "NotFoundError"
+            ? `“${handle.name}” can’t be found. It may have been moved or deleted.`
+            : `“${handle.name}” can’t be read.`
+        );
+      }
+    );
+    scannerRef.current = scanner;
+    setNewFiles(scanner.newFiles);
+    setError(null);
+
+    const visible = () => document.visibilityState === "visible";
+    const scan = () => {
+      if (visible()) void scanner.scan().then((ok) => {
+          if (ok) setError(null);
+        });
+    };
+
+    let observer: FolderObserver | null = null;
+    const Observer = (window as unknown as { FileSystemObserver?: FolderObserverCtor }).FileSystemObserver;
+    if (typeof Observer === "function") {
+      try {
+        observer = new Observer(scan);
+        observer.observe(handle).catch(() => {
+          observer?.disconnect();
+          observer = null;
+        });
+      } catch {
+        observer = null;
+      }
+    }
+    scan();
+    const timer = window.setInterval(scan, observer ? WATCH_OBSERVED_POLL_MS : WATCH_POLL_MS);
+    document.addEventListener("visibilitychange", scan);
+    return () => {
+      scanner.dispose();
+      if (scannerRef.current === scanner) scannerRef.current = null;
+      observer?.disconnect();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", scan);
+    };
+  }, [handle, watching]);
+
+  const chooseFolder = useCallback(async () => {
+    const picker = (window as unknown as { showDirectoryPicker?: DirectoryPicker }).showDirectoryPicker;
+    if (!picker) return false;
+    let picked: WatchDirectoryHandle;
+    try {
+      picked = await picker({ id: "torro-watch-folder", mode: "read", startIn: "downloads" });
+    } catch (pickError) {
+      if (errorName(pickError) !== "AbortError") toast.error("Could not open that folder");
+      return false;
+    }
+    // A new folder starts over: what is in it now is not new.
+    scannerRef.current?.dispose();
+    scannerRef.current = null;
+    writeLocalStorage(WATCH_FOLDER_SEEN_KEY, serializeSeenIndex(EMPTY_SEEN_INDEX));
+    if (!(await saveWatchFolderHandle(picked))) {
+      toast.message("torro will watch this folder until the tab is closed", {
+        description: "This browser would not let torro remember it.",
+      });
+    }
+    writeWatchFolderEnabled(true);
+    setEnabledState(true);
+    setNewFiles([]);
+    setError(null);
+    setPermission("granted");
+    setHandle(picked);
+    setLoaded(true);
+    return true;
+  }, []);
+
+  const resume = useCallback(async () => {
+    if (!handle) return;
+    try {
+      const state = (await handle.requestPermission?.({ mode: "read" })) ?? "granted";
+      setPermission(state);
+      if (state !== "granted") toast.message(`torro still can’t read “${handle.name}”`);
+    } catch {
+      setPermission(await readPermission(handle));
+    }
+  }, [handle]);
+
+  const forget = useCallback(async () => {
+    scannerRef.current?.dispose();
+    scannerRef.current = null;
+    await clearWatchFolderHandle();
+    removeLocalStorage(WATCH_FOLDER_SEEN_KEY);
+    setHandle(null);
+    setPermission(null);
+    setNewFiles([]);
+    setError(null);
+  }, []);
+
+  const setEnabled = useCallback((next: boolean) => {
+    writeWatchFolderEnabled(next);
+    setEnabledState(next);
+    if (!next) setNewFiles([]);
+  }, []);
+
+  const dismiss = useCallback((keys: readonly string[]) => scannerRef.current?.dismiss(keys), []);
+  const markAllSeen = useCallback(() => scannerRef.current?.markAllSeen(), []);
+
+  const takeFiles = useCallback(
+    async (keys: readonly string[]) => {
+      const wanted = new Set(keys);
+      const picked = newFiles.filter((file) => wanted.has(file.key));
+      const files: File[] = [];
+      for (const entry of picked) {
+        try {
+          files.push(await entry.handle.getFile());
+        } catch {
+          toast.error(`Could not read ${entry.name}`);
+        }
+      }
+      scannerRef.current?.dismiss(picked.map((file) => file.key));
+      return files;
+    },
+    [newFiles]
+  );
+
+  const status: WatchFolderStatus = !supported
+    ? "unsupported"
+    : !loaded
+      ? "loading"
+      : !handle
+        ? "none"
+        : !enabled
+          ? "off"
+          : permission !== "granted"
+            ? "needs-permission"
+            : error
+              ? "error"
+              : "watching";
+
+  const api = useMemo<WatchFolderApi>(
+    () =>
+      supported
+        ? {
+            supported,
+            status,
+            folderName: handle?.name ?? null,
+            enabled,
+            newFiles: status === "watching" ? newFiles : [],
+            error,
+            chooseFolder,
+            resume,
+            forget,
+            setEnabled,
+            dismiss,
+            markAllSeen,
+            takeFiles,
+          }
+        : UNSUPPORTED,
+    [
+      supported,
+      status,
+      handle,
+      enabled,
+      newFiles,
+      error,
+      chooseFolder,
+      resume,
+      forget,
+      setEnabled,
+      dismiss,
+      markAllSeen,
+      takeFiles,
+    ]
+  );
+
+  return <WatchFolderContext.Provider value={api}>{children}</WatchFolderContext.Provider>;
+}
+
+/** The blue "new files" dot. */
+function NewDot({ className }: { className?: string }) {
+  return <span aria-hidden data-slot="watch-folder-dot" className={cn("size-2 rounded-full bg-primary", className)} />;
+}
+
+/**
+ * The watched folder's row in the sidebar, above Add file (or, with the sidebar
+ * turned off, a button in the top bar). A blue dot and a count when new
+ * `.torrent` files arrived; it opens a foldout listing them, each to add or
+ * dismiss. While the browser wants permission again, it reads "Resume
+ * watching" and asks on click. Hidden when not watching.
+ */
+export function WatchFolderButton({
+  onAddFiles,
+  variant = "sidebar",
+}: {
+  onAddFiles: (files: File[]) => void;
+  variant?: "sidebar" | "toolbar";
+}) {
+  const watch = useWatchFolder();
+  const [open, setOpen] = useState(false);
+  const toolbar = variant === "toolbar";
+
+  if (watch.status === "needs-permission") {
+    const title = `Let torro read “${watch.folderName}” again`;
+    return toolbar ? (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="shrink-0"
+        aria-label="Resume watching folder"
+        title={title}
+        onClick={() => void watch.resume()}
+      >
+        <FolderInput />
+      </Button>
+    ) : (
+      <button type="button" className={SIDEBAR_NAV_ITEM_CLASS} title={title} onClick={() => void watch.resume()}>
+        <SidebarNavItemContent icon={<FolderInput />} label="Resume watching…" />
+      </button>
+    );
+  }
+  if (watch.status !== "watching" && watch.status !== "error") return null;
+
+  const count = watch.newFiles.length;
+  const label = watch.folderName ?? "Watched folder";
+  const ariaLabel = count ? `${label}: ${count} new torrent file${count === 1 ? "" : "s"}` : label;
+  const title = `Watching “${label}” for .torrent files`;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          toolbar ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="relative shrink-0"
+              data-slot="watch-folder-button"
+              aria-label={ariaLabel}
+              title={title}
+            />
+          ) : (
+            <button
+              type="button"
+              className={SIDEBAR_NAV_ITEM_CLASS}
+              data-slot="watch-folder-row"
+              aria-label={ariaLabel}
+              title={title}
+            />
+          )
+        }
+      >
+        <FolderInput />
+        {toolbar ? (
+          count ? <NewDot className="absolute top-1 right-1 size-1.5" /> : null
+        ) : (
+          <>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {count ? (
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                {count}
+                <NewDot />
+              </span>
+            ) : null}
+          </>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        side={toolbar ? "bottom" : "right"}
+        align={toolbar ? "end" : "start"}
+        sideOffset={toolbar ? 4 : 8}
+        alignOffset={toolbar ? undefined : -4}
+        className="w-80 gap-0 overflow-hidden p-0"
+      >
+        <WatchFolderList
+          onAdd={async (keys) => {
+            setOpen(false);
+            const files = await watch.takeFiles(keys);
+            if (files.length) onAddFiles(files);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function WatchFolderList({
+  onAdd,
+  onClose,
+}: {
+  onAdd: (keys: string[]) => void;
+  onClose: () => void;
+}) {
+  const watch = useWatchFolder();
+  const files = watch.newFiles;
+  const [now] = useState(() => Date.now());
+  const name = watch.folderName ?? "the folder";
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-2 border-b px-3 py-2.5">
+        <PopoverTitle className="min-w-0 flex-1 truncate text-sm font-medium">
+          {files.length ? `New in ${name}` : name}
+        </PopoverTitle>
+      </div>
+      {watch.error ? (
+        <p className="px-3 py-4 text-sm text-muted-foreground">{watch.error}</p>
+      ) : files.length ? (
+        <ul className="max-h-72 overflow-y-auto py-1" aria-label="New torrent files">
+          {files.map((file) => (
+            <li key={file.key} className="group flex min-w-0 items-center gap-2 px-2 py-1">
+              <FileIcon className="ml-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm" title={file.name}>
+                  {file.name.replace(/\.torrent$/i, "")}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatBytes(file.size)} · {formatFileAge(file.lastModified, now)}
+                </p>
+              </div>
+              <Button size="xs" variant="outline" onClick={() => onAdd([file.key])}>
+                Add…
+              </Button>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                className="text-muted-foreground hover:text-foreground"
+                aria-label={`Dismiss ${file.name}`}
+                title="Dismiss"
+                onClick={() => watch.dismiss([file.key])}
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="grid gap-1 px-3 py-4 text-sm">
+          <p>No new .torrent files</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            New files saved to {name} show here while torro is open.
+          </p>
+        </div>
+      )}
+      {files.length || watch.error ? (
+        <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
+          {watch.error ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                onClose();
+                void watch.chooseFolder();
+              }}
+            >
+              Choose folder…
+            </Button>
+          ) : (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => watch.markAllSeen()}>
+                Mark all as seen
+              </Button>
+              {files.length > 1 ? (
+                <Button size="sm" onClick={() => onAdd(files.map((file) => file.key))}>
+                  Add all…
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+}

@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (name: string) => readFileSync(join(here, name), "utf8");
+
+// The watched folder's row sits above the add rows in the sidebar.
+{
+  const sidebar = read("app-sidebar.tsx");
+  assert.match(sidebar, /\{watchFolder\}\s*\{addActions\}/);
+}
+
+// The shell provides the watcher, passes files and magnets in through the Add dialog,
+// and holds the one-time offer back on a visit that started from a magnet link.
+{
+  const shell = read("torrent-shell.tsx");
+  assert.match(shell, /<WatchFolderProvider>/);
+  assert.match(shell, /sourcesRef=\{addSourcesRef\}/);
+  assert.match(shell, /watchFolder=\{<WatchFolderButton onAddFiles=\{addWatchedFiles\} \/>\}/);
+  assert.match(shell, /\{mobile \? null : <WatchFolderButton variant="toolbar" onAddFiles=\{addWatchedFiles\} \/>\}/);
+  assert.match(shell, /const link = takePendingMagnet\(\);\s*if \(link\) addSourcesRef\.current\?\.addMagnets\(link\);/);
+  assert.match(shell, /<BrowserIntegrationsDialog ready=\{firstUpdateDone && !openedWithMagnet\} \/>/);
+}
+
+// The magnet link is taken from the address bar by the app root, not the sign-in screen.
+{
+  assert.match(read("torro-app.tsx"), /stashMagnetFromLocation\(\);\s*void advance\(\);/);
+  assert.doesNotMatch(read("login-screen.tsx"), /magnet/i);
+}
+
+// The Add dialog exposes its file and magnet paths; a magnet is queued, never added.
+{
+  const add = read("add-torrent-dialog.tsx");
+  assert.match(add, /sourcesRef\.current = \{\s*addFiles,\s*addMagnets:/);
+}
+
+// Every client's Settings → Interface has the browser section.
+for (const file of ["preferences-dialog.tsx", "transmission-preferences.tsx", "qbittorrent-preferences.tsx"]) {
+  assert.match(read(file), /<BrowserIntegrationsSettings \/>/, file);
+}
+
+// Folder permission is asked for only from a click, never on load.
+{
+  const watch = read("watch-folder.tsx");
+  const requests = watch.match(/requestPermission/g) ?? [];
+  assert.equal(requests.length, 1);
+  assert.match(watch, /const resume = useCallback\(async \(\) => \{[\s\S]*?handle\.requestPermission/);
+}
+
+console.log("browser integrations wiring tests passed");

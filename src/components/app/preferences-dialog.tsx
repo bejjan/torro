@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { BrowserIntegrationsSettings } from "@/components/app/browser-integrations";
 import { NotifyTestButton } from "@/components/app/notify-test-button";
 import { PrefNavIcon } from "@/components/app/pref-nav-icon";
 import {
@@ -1220,6 +1221,7 @@ function InterfacePage({
           <NotifyTestButton variant="outline" size="sm" />
         </PrefRow>
       </PrefFieldset>
+      <BrowserIntegrationsSettings />
       {hasConfigKey(web, "auto_reconnect") ? (
         <PrefFieldset title="Connection">
           <SwitchRow

@@ -147,6 +147,14 @@ function AddErrorAlert({
  * dialog (the file picker, or a prompt), so each ends in an ellipsis.
  */
 const SIDEBAR_ADD_FILE_LABEL = "Add file…";
+
+/** Ways in from outside the dialog: the watched folder and an opened magnet link. */
+export type AddTorrentSources = {
+  /** Queue .torrent files and open the dialog, as if picked or dropped. */
+  addFiles: (files: File[]) => void;
+  /** Queue magnet links (one per line) and open the dialog. Nothing is added until the user clicks Add. */
+  addMagnets: (text: string) => void;
+};
 const ADD_TOOLBAR_TRIGGER_CLASS = "h-8 min-w-0 shrink-0 px-2 xl:shrink xl:px-2.5";
 
 export function AddTorrentDialog({
@@ -155,6 +163,7 @@ export function AddTorrentDialog({
   sourceMenuOpen: sourceMenuOpenProp,
   onSourceMenuOpenChange,
   pickDefaultAddRef,
+  sourcesRef,
   defaultPath,
   existingTorrentIds,
   label = DEFAULT_ADD_TORRENT_LABEL,
@@ -168,6 +177,8 @@ export function AddTorrentDialog({
   onSourceMenuOpenChange?: (open: boolean) => void;
   /** Called from the add shortcut so the file picker stays inside the key gesture. */
   pickDefaultAddRef?: RefObject<(() => void) | null>;
+  /** Set to this dialog's `AddTorrentSources` while mounted. */
+  sourcesRef?: RefObject<AddTorrentSources | null>;
   defaultPath: string;
   /** Info-hashes already loaded. Deluge never answers an add for one of these. */
   existingTorrentIds?: readonly string[];
@@ -497,6 +508,21 @@ export function AddTorrentDialog({
   const addFilesRef = useRef(addFiles);
   useEffect(() => {
     addFilesRef.current = addFiles;
+  });
+
+  // The watched folder and opened magnet links come in through the parent.
+  useEffect(() => {
+    if (!sourcesRef) return;
+    sourcesRef.current = {
+      addFiles,
+      addMagnets: (text) => {
+        const problem = addMagnetText(text);
+        if (problem) toast.error(problem);
+      },
+    };
+    return () => {
+      sourcesRef.current = null;
+    };
   });
   const [windowFileDrag, setWindowFileDrag] = useState(false);
   useEffect(() => {

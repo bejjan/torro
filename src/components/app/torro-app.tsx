@@ -6,6 +6,7 @@ import { getStoredClientKind, rpc } from "@/lib/deluge/client";
 import { LoginScreen } from "@/components/app/login-screen";
 import { ConnectionManager } from "@/components/app/connection-manager";
 import { TorrentShell } from "@/components/app/torrent-shell";
+import { stashMagnetFromLocation } from "@/lib/browser-integrations/magnet-handler";
 
 type Phase = "boot" | "login" | "hosts" | "main";
 
@@ -31,6 +32,9 @@ export function TorroApp() {
   }, []);
 
   useEffect(() => {
+    // A magnet link torro was opened with waits in session storage until the
+    // shell is up, so it survives signing in; the address bar is cleared now.
+    stashMagnetFromLocation();
     void advance();
   }, [advance]);
 

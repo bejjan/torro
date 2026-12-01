@@ -31,7 +31,9 @@ import { SessionProgressFavicon } from "@/components/app/session-progress-favico
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { ThemeMenuSub } from "@/components/app/theme-toggle";
 import { TorrentDetails } from "@/components/app/torrent-details";
-import { AddTorrentDialog } from "@/components/app/add-torrent-dialog";
+import { AddTorrentDialog, type AddTorrentSources } from "@/components/app/add-torrent-dialog";
+import { BrowserIntegrationsDialog } from "@/components/app/browser-integrations";
+import { WatchFolderButton, WatchFolderProvider } from "@/components/app/watch-folder";
 import { MoveTorrentDialog, RemoveTorrentDialog } from "@/components/app/torrent-dialogs";
 import { TorrentTable } from "@/components/app/torrent-table";
 import { Button } from "@/components/ui/button";
@@ -154,6 +156,7 @@ import {
   writeDocumentTitleIfChanged,
   type SessionRates,
 } from "@/lib/deluge/web-config";
+import { hasPendingMagnet, takePendingMagnet } from "@/lib/browser-integrations/magnet-handler";
 import { cn } from "@/lib/utils";
 
 /** Full catalog poll. One second of every torrent is enough to saturate a home link. */
@@ -184,6 +187,7 @@ export function TorrentShell({
   const [addOpen, setAddOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const pickDefaultAddRef = useRef<(() => void) | null>(null);
+  const addSourcesRef = useRef<AddTorrentSources | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -756,6 +760,7 @@ export function TorrentShell({
       sourceMenuOpen={addMenuOpen}
       onSourceMenuOpenChange={setAddMenuOpen}
       pickDefaultAddRef={pickDefaultAddRef}
+      sourcesRef={addSourcesRef}
       defaultPath={downloadPath}
       existingTorrentIds={Object.keys(ui?.torrents ?? {})}
       label={addTorrentLabel}
@@ -765,6 +770,20 @@ export function TorrentShell({
       }}
     />
   );
+
+  const firstUpdateDone = !loading && ui != null;
+  /** Opened from a magnet link: the Add dialog comes first, the one-time integrations offer waits. */
+  const [openedWithMagnet] = useState(hasPendingMagnet);
+  // A magnet link torro was opened with goes into the Add dialog once the list is
+  // in, so the dialog has its defaults; it is never added without the user's click.
+  useEffect(() => {
+    if (!firstUpdateDone) return;
+    const link = takePendingMagnet();
+    if (link) addSourcesRef.current?.addMagnets(link);
+  }, [firstUpdateDone]);
+
+  /** New files from the watched folder: into the Add dialog, as if picked. */
+  const addWatchedFiles = (files: File[]) => addSourcesRef.current?.addFiles(files);
 
   const sessionMonitorVisible = isSessionMonitorChipVisible(ui?.connected);
 
@@ -841,6 +860,7 @@ export function TorrentShell({
   );
 
   return (
+    <WatchFolderProvider>
     <div className="flex h-svh min-h-0 flex-col overflow-hidden bg-background">
       <SessionProgressFavicon progress={faviconProgress} />
       {topBar ? (
@@ -951,6 +971,7 @@ export function TorrentShell({
                 <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" aria-hidden />
               ) : null}
             </Button>
+            {mobile ? null : <WatchFolderButton variant="toolbar" onAddFiles={addWatchedFiles} />}
             {addTorrent("toolbar")}
           </div>
         </div>
@@ -1005,6 +1026,7 @@ export function TorrentShell({
                     }}
                   />
                 }
+                watchFolder={<WatchFolderButton onAddFiles={addWatchedFiles} />}
                 addActions={addTorrent("sidebar")}
                 onResizeActivity={resizeActivity}
                 activity={
@@ -1186,7 +1208,9 @@ export function TorrentShell({
           onConnectFailed={abortHostSwitch}
         />
       ) : null}
+      <BrowserIntegrationsDialog ready={firstUpdateDone && !openedWithMagnet} />
     </div>
+    </WatchFolderProvider>
   );
 }
 

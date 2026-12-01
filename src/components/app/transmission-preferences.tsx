@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BrowserIntegrationsSettings } from "@/components/app/browser-integrations";
 import { PrefNavIcon } from "@/components/app/pref-nav-icon";
 import {
   PREF_DIALOG_NAV_CLASS,
@@ -361,6 +362,7 @@ export function TransmissionPreferences({
                     }}
                   />
                 </PrefSection>
+                <BrowserIntegrationsSettings />
               </PrefPage>
             ) : null}
           </div>
