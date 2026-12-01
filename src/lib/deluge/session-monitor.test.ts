@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { formatRate } from "./format";
 import {
+  panelChartLabelTicks,
+  sparklineSampleAgeLabel,
   SESSION_MONITOR_SAMPLE_CAP,
   formatConnectionCount,
   isSessionMonitorChipVisible,
@@ -182,5 +184,15 @@ assert.deepEqual(
   { downloaded: 9, uploaded: 2 },
   "partial stats fall back to torrent sums"
 );
+
+// The panel chart's hover: how old the hovered sample is.
+assert.equal(sparklineSampleAgeLabel(59, 60), "now");
+assert.equal(sparklineSampleAgeLabel(50, 60), "−9s");
+assert.equal(sparklineSampleAgeLabel(0, 60), "−1m");
+// Its y labels, as room allows.
+assert.deepEqual(panelChartLabelTicks(1024, 80), [1024, 512]);
+assert.deepEqual(panelChartLabelTicks(1024, 40), [1024]);
+assert.deepEqual(panelChartLabelTicks(1024, 20), []);
+assert.deepEqual(panelChartLabelTicks(0, 80), []);
 
 console.log("session-monitor tests passed");

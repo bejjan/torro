@@ -73,16 +73,17 @@ assert.match(appSidebar, /<Brand /);
 assert.match(appSidebar, /About torro/);
 assert.match(appSidebar, /Connection Manager…/);
 assert.match(appSidebar, /<ThemeMenuSub \/>/);
-assert.doesNotMatch(appSidebar, /Preferences…/);
+assert.doesNotMatch(appSidebar, /<DropdownMenuItem[^>]*>\s*<Settings/);
 assert.match(appSidebar, /<DropdownMenuItem[^>]*onClick=\{onSignOut\}>\s*<LogOut \/> Sign out/);
 assert.ok(appSidebar.indexOf("<ThemeMenuSub />") < appSidebar.lastIndexOf("Sign out"), "Sign out ends the menu");
 // A list of actions like Claude's: Search (the field while in use), the add rows, Preferences.
 assert.match(appSidebar, /<nav aria-label="Actions"/);
 const nav = appSidebar.slice(appSidebar.indexOf("<nav"), appSidebar.indexOf("</nav>"));
 assert.ok(nav.indexOf("{searchOpen ?") < nav.indexOf("{addActions}"), "Search leads the list");
-assert.ok(nav.indexOf("{addActions}") < nav.indexOf('label="Preferences"'), "Preferences ends the list");
+assert.ok(nav.indexOf("{addActions}") < nav.indexOf('label="Settings…"'), "Settings ends the list");
 // The first add row is named by its source, with a file icon.
-assert.match(dialogs, /const SIDEBAR_ADD_FILE_LABEL = "Add file";/);
+// Rows that open a dialog end in an ellipsis.
+assert.match(dialogs, /const SIDEBAR_ADD_FILE_LABEL = "Add file…";/);
 assert.match(dialogs, /icon=\{<File \/>\}\s+label=\{SIDEBAR_ADD_FILE_LABEL\}/);
 assert.match(nav, /\{searchOpen \? \(/);
 assert.match(nav, /aria-label="Close search"/);
@@ -90,8 +91,8 @@ assert.match(appSidebar, /hint=\{searchHint\}/);
 assert.match(sidebarShell, /searchHint=\{shortcutHints\.search\}/);
 assert.match(shell, /shortcutHint=\{shortcutHints\.add\}/);
 // The add rows: Add torrent, then magnet and URL, replacing the split button's menu.
-assert.match(dialogs, /label="Add magnet" onClick=\{\(\) => setSourcePrompt\("magnet"\)\}/);
-assert.match(dialogs, /label="Add from URL" onClick=\{\(\) => setSourcePrompt\("url"\)\}/);
+assert.match(dialogs, /label="Add magnet…" onClick=\{\(\) => setSourcePrompt\("magnet"\)\}/);
+assert.match(dialogs, /label="Add from URL…" onClick=\{\(\) => setSourcePrompt\("url"\)\}/);
 const navItem = readFileSync(join(dir, "sidebar-nav-item.tsx"), "utf8");
 assert.match(navItem, /export const SIDEBAR_NAV_ITEM_CLASS/);
 assert.match(navItem, /export function SidebarNavItem/);
@@ -135,7 +136,7 @@ assert.doesNotMatch(header, /className="lg:hidden"/);
 assert.doesNotMatch(header, /hidden md:inline-flex/);
 assert.doesNotMatch(header, /hidden lg:inline-flex/);
 
-assert.match(header, /Preferences…/);
+assert.match(header, /Settings…/);
 assert.match(header, /Connection Manager…/);
 assert.doesNotMatch(header, /Open hosts page/);
 assert.match(shell, /onConnecting=\{beginHostSwitch\}/);
@@ -153,8 +154,8 @@ assert.match(header, /About torro/);
 assert.doesNotMatch(header, /About Nova/);
 assert.doesNotMatch(header, /About torro…/);
 assert.ok(
-  header.indexOf("About torro") < header.indexOf("Preferences…"),
-  "About torro sits above Preferences in the hamburger"
+  header.indexOf("About torro") < header.indexOf("Settings…"),
+  "About torro sits above Settings in the hamburger"
 );
 assert.doesNotMatch(header, /More actions/);
 assert.doesNotMatch(header, /ThemeToggle/);
@@ -228,9 +229,12 @@ assert.doesNotMatch(shell, /<footer/);
 assert.match(shell, /search\.trim\(\) \? `\$\{torrents\.length\.toLocaleString\(\)\} match/);
 assert.match(shell, /selectedIds\.length \? `\$\{selectedIds\.length\.toLocaleString\(\)\} selected` : null/);
 // The line keeps its height when empty, so the sidebar does not jump as it shows and hides.
-assert.match(shell, /<p className="h-4 min-w-0 truncate[^"]*" aria-live="polite">\s*\{listSummaryText\}/);
-assert.match(sidebarShell, /summary=\{listSummary\}/);
-assert.match(shell, /<SheetTitle>Filters<\/SheetTitle>\s*\{listSummary\}/);
+// Shown as a snackbar at the bottom of the list, not in the sidebar or the phone sheet.
+assert.match(shell, /\{table\}\s*\{listSummary\}/);
+assert.match(shell, /role="status"\s+aria-live="polite"\s+className="pointer-events-none absolute bottom-4/);
+assert.match(shell, /\{listSummaryText \? \(\s*<span className="rounded-full bg-popover/);
+assert.doesNotMatch(sidebarShell, /listSummary/);
+assert.doesNotMatch(shell, /<SheetTitle>Filters<\/SheetTitle>\s*\{listSummary\}/);
 const monitor = readFileSync(join(dir, "session-monitor.tsx"), "utf8");
 assert.match(monitor, /function HostStatRows/);
 assert.match(monitor, /label="Free space"/);

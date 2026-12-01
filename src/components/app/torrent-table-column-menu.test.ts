@@ -39,6 +39,6 @@ assert.match(tableSource, /DragResizeHandle/);
 assert.match(tableSource, /COLUMN_REORDER_DRAG_THRESHOLD/);
 assert.match(tableSource, /onReorderColumns/);
 assert.match(tableSource, /data-drop-indicator/);
-assert.match(tableSource, /onResize=\{\(dx\) => onResizeColumn\(column\.id, dx\)\}/);
+assert.match(tableSource, /onResize=\{\(dx\) => onResizeColumn\(column\.id, dx, shownWidthFor\(column\.id\)\)\}/);
 
 console.log("torrent-table column menu tests passed");

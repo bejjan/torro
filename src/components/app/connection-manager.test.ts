@@ -70,7 +70,7 @@ const bars = readFileSync(join(dir, "dialog-bars.tsx"), "utf8");
 assert.match(bars, /shrink-0 border-b px-3 py-4 sm:px-4/);
 assert.match(bars, /m-0 shrink-0 rounded-none p-3 sm:p-4/);
 const prefs = readFileSync(join(dir, "preferences-dialog.tsx"), "utf8");
-assert.match(prefs, /<DialogTitleBar>Preferences<\/DialogTitleBar>/);
+assert.match(prefs, /<DialogTitleBar>Settings<\/DialogTitleBar>/);
 assert.match(prefs, /<DialogActionBar>/);
 
 console.log("connection-manager tests passed");

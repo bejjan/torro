@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  resizedColumnWidth,
+  fillColumnExtra,
   ACTIVITY_PANEL_DEFAULT_HEIGHT,
   ACTIVITY_PANEL_MAX_HEIGHT,
   ACTIVITY_PANEL_MIN_HEIGHT,
@@ -202,5 +204,19 @@ assert.equal(parseStoredDetailsWidth("900", 1000), Math.round(1000 * DETAILS_MAX
   assert.deepEqual(activityPanelLayout(270), { graph: true, totals: true, details: true, host: false });
   assert.deepEqual(activityPanelLayout(320), { graph: true, totals: true, details: true, host: true });
 }
+
+// Wide windows: the Name column takes the spare width.
+assert.equal(fillColumnExtra(2000, 1580), 420);
+assert.equal(fillColumnExtra(1500, 1580), 0, "nothing spare when the columns overflow");
+assert.equal(fillColumnExtra(1580.7, 1580), 0, "whole pixels only");
+assert.equal(fillColumnExtra(Number.NaN, 1580), 0);
+// Dragging a stretched Name column (shown 600, saved 280).
+assert.equal(resizedColumnWidth("name", 280, 50, 600), 650, "outward: from the width on screen");
+assert.equal(resizedColumnWidth("name", 280, -50, 600), 230, "inward: only lowers the saved minimum");
+assert.equal(resizedColumnWidth("name", 280, 50, 1133), 280, "past the maximum: keeps the saved width");
+// Not stretched: as before.
+assert.equal(resizedColumnWidth("name", 280, 50, 280), 330);
+assert.equal(resizedColumnWidth("name", 280, -50), 230);
+assert.equal(resizedColumnWidth("size", 88, 12, 88), 100);
 
 console.log("ui-layout tests passed");

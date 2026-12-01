@@ -22,7 +22,7 @@ assert.match(shell, /<Info \/> About torro/);
 assert.doesNotMatch(shell, /About Nova/);
 assert.doesNotMatch(shell, /About torro…/);
 const aboutItem = shell.indexOf("<Info /> About torro");
-const prefsItem = shell.indexOf("<Settings /> Preferences…");
+const prefsItem = shell.indexOf("<Settings /> Settings…");
 assert.ok(aboutItem > 0 && aboutItem < prefsItem, "About torro is the first hamburger item");
 assert.match(shell.slice(aboutItem, prefsItem), /<DropdownMenuSeparator \/>/);
 assert.match(

@@ -52,4 +52,12 @@ assert.match(source, /layout\.totals \? sessionTransferTotals/);
 assert.match(source, /\{layout\.details \? \(/);
 assert.match(source, /vectorEffect="non-scaling-stroke"/);
 
+// The panel's chart: round scale, labels inside the plot, a hover readout.
+assert.match(source, /function PanelRateChart/);
+assert.match(source, /const max = sparklineNiceMax\(sparklineMax\(samples\)\);/);
+assert.match(source, /panelChartLabelTicks\(max, plotHeight\)/);
+assert.match(source, /absolute left-0 text-\[10px\]/);
+assert.match(source, /sparklineSampleAgeLabel\(hover\.index, count\)/);
+assert.match(source, /onPointerLeave=\{\(\) => setHover\(null\)\}/);
+
 console.log("session-monitor component tests passed");

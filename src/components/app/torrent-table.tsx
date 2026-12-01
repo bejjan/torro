@@ -22,6 +22,7 @@ import {
   cloneElement,
   memo,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -100,7 +101,7 @@ import {
   torrentLimitRadioValue,
 } from "@/lib/deluge/torrent-limit-menu";
 import { torrentIsPaused } from "@/lib/deluge/torrent-pause-resume";
-import { SELECT_COLUMN_ID } from "@/lib/deluge/ui-layout";
+import { FILL_COLUMN_ID, SELECT_COLUMN_ID, fillColumnExtra } from "@/lib/deluge/ui-layout";
 import { cn } from "@/lib/utils";
 
 /** Fixed row height keeps scrolling smooth and avoids measuring 1000+ rows. */
@@ -158,7 +159,7 @@ export function torrentRowHighlightClassName({
     // Hover is one step above the stripe; a selected row goes one step deeper.
     hoverable && !selected && "group-hover:bg-foreground/5 dark:group-hover:bg-white/10",
     // Dark mode tints with white: a translucent blue on near-black reads muddy.
-    selected && "bg-primary/10 group-hover:bg-primary/15 dark:bg-white/20 dark:group-hover:bg-white/25"
+    selected && "bg-primary/10 group-hover:bg-primary/15 dark:bg-white/16 dark:group-hover:bg-white/21"
   );
 }
 
@@ -181,7 +182,8 @@ export type TorrentTableProps = {
   hasUi: boolean;
   mobile: boolean;
   onToggleSort: (key: TorrentSortKey) => void;
-  onResizeColumn: (id: string, dx: number) => void;
+  /** `shownWidth`: the column's width on screen, wider than saved for a stretched Name column. */
+  onResizeColumn: (id: string, dx: number, shownWidth?: number) => void;
   onReorderColumns: (draggedId: TorrentColumnId, beforeId: TorrentColumnId | null) => void;
   onSetColumnVisible: (id: TorrentColumnId, visible: boolean) => void;
   onSelectedChange: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
@@ -257,6 +259,11 @@ export const TorrentTable = memo(function TorrentTable({
   onMove,
 }: TorrentTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentWidth = useContentWidth(scrollRef);
+  const fillExtra = shownColumns.some((column) => column.id === FILL_COLUMN_ID)
+    ? fillColumnExtra(contentWidth, tableMinWidth)
+    : 0;
+  const shownWidthFor = (id: string) => widthFor(id) + (id === FILL_COLUMN_ID ? fillExtra : 0);
   const rangeAnchorIdRef = useRef<string | null>(null);
   const ids = useMemo(() => torrents.map(([id]) => id), [torrents]);
   const torrentById = useMemo(() => new Map(torrents), [torrents]);
@@ -569,24 +576,34 @@ export const TorrentTable = memo(function TorrentTable({
       // The shell lets this scroller run underneath the translucent filter sidebar and sets
       // --torrent-list-inset to the sidebar width: the padding scrolls with the content, so no
       // column is covered at scrollLeft 0 and rows pass behind the sidebar when scrolled sideways.
-      className="min-h-0 flex-1 overflow-auto pl-[var(--torrent-list-inset,0px)] scroll-pl-[var(--torrent-list-inset,0px)] outline-none focus:outline-none"
+      // A stable scrollbar gutter, as in the skeleton, so Name keeps its width when rows arrive.
+      className="min-h-0 flex-1 overflow-auto pl-[var(--torrent-list-inset,0px)] scroll-pl-[var(--torrent-list-inset,0px)] outline-none [scrollbar-gutter:stable] focus:outline-none"
       tabIndex={0}
       aria-label="Torrent list"
       onKeyDown={onKeyDown}
     >
       <table
         className="table-fixed border-separate border-spacing-0 text-sm"
-        // Pixel sum of <col> widths. width:100% redistributes leftover viewport space
-        // across columns, so resizing one header shrinks/grows the others.
-        style={{ width: tableMinWidth }}
+        // Pixel sum of <col> widths, plus the spare width given to Name. Not width:100%,
+        // which redistributes leftover space across every column, so resizing one header
+        // would shrink/grow the others.
+        style={{ width: tableMinWidth + fillExtra }}
       >
         <colgroup>
           <col style={{ width: widthFor(SELECT_COLUMN_ID) }} />
           {shownColumns.map((column) => (
-            <col key={column.id} style={{ width: widthFor(column.id) }} />
+            <col key={column.id} style={{ width: shownWidthFor(column.id) }} />
           ))}
         </colgroup>
-        <thead className={cn("sticky top-0 z-10 bg-background [&_th]:border-b", dragId && "touch-none")}>
+        <thead
+          className={cn(
+            "sticky top-0 z-10 bg-background [&_th]:border-b",
+            // The last column's resize handle sits inside the table rather than half past its
+            // edge, so a table stretched to the list's width does not scroll sideways by 4px.
+            "[&_th:last-child_.col-resize-handle]:translate-x-0",
+            dragId && "touch-none"
+          )}
+        >
           <ContextMenu>
             <ContextMenuTrigger render={<tr className="text-left text-xs" />}>
               <th className="relative py-2 pr-2 pl-3.5">
@@ -618,7 +635,7 @@ export const TorrentTable = memo(function TorrentTable({
                     dropEdge={dropEdge}
                     headerRef={(node) => setHeaderCell(column.id, node)}
                     onReorderPointerDown={(event) => startReorder(column.id, event)}
-                    onResize={(dx) => onResizeColumn(column.id, dx)}
+                    onResize={(dx) => onResizeColumn(column.id, dx, shownWidthFor(column.id))}
                     last={index === shownColumns.length - 1}
                   >
                     {column.label}
@@ -698,6 +715,39 @@ export const TorrentTable = memo(function TorrentTable({
   );
 });
 
+/**
+ * Width of the list's content box: the scroller less its scrollbar and the
+ * sidebar inset (padding). Observing the content box also catches the inset
+ * changing while the scroller's own size stays the same.
+ */
+function useContentWidth(ref: { current: HTMLElement | null }): number {
+  const [width, setWidth] = useState(0);
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const observedRef = useRef<HTMLElement | null>(null);
+  // Checked after every render: the list's scroller mounts only once loading ends
+  // (the skeleton and the empty state render instead), so the element can change.
+  useEffect(() => {
+    const element = ref.current;
+    if (element === observedRef.current) return;
+    observerRef.current ??= new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    if (observedRef.current) observerRef.current.unobserve(observedRef.current);
+    observedRef.current = element;
+    if (element) observerRef.current.observe(element);
+  });
+  useEffect(
+    () => () => {
+      // Forget the element too: after React's development remount the same element must be observed again.
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      observedRef.current = null;
+    },
+    []
+  );
+  return width;
+}
+
 function TorrentListSkeleton({
   shownColumns,
   tableMinWidth,
@@ -707,21 +757,31 @@ function TorrentListSkeleton({
   tableMinWidth: number;
   widthFor: (id: string) => number;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentWidth = useContentWidth(scrollRef);
+  // The same Name stretch as the loaded list, so nothing shifts when rows arrive.
+  const fillExtra = shownColumns.some((column) => column.id === FILL_COLUMN_ID)
+    ? fillColumnExtra(contentWidth, tableMinWidth)
+    : 0;
   return (
     <div
-      className="min-h-0 flex-1 overflow-auto pl-[var(--torrent-list-inset,0px)]"
+      ref={scrollRef}
+      className="min-h-0 flex-1 overflow-auto pl-[var(--torrent-list-inset,0px)] [scrollbar-gutter:stable]"
       aria-busy="true"
       aria-label="Torrent list"
     >
       <span className="sr-only">Loading torrents</span>
       <table
         className="table-fixed border-separate border-spacing-0 text-sm"
-        style={{ width: tableMinWidth }}
+        style={{ width: tableMinWidth + fillExtra }}
       >
         <colgroup>
           <col style={{ width: widthFor(SELECT_COLUMN_ID) }} />
           {shownColumns.map((column) => (
-            <col key={column.id} style={{ width: widthFor(column.id) }} />
+            <col
+              key={column.id}
+              style={{ width: widthFor(column.id) + (column.id === FILL_COLUMN_ID ? fillExtra : 0) }}
+            />
           ))}
         </colgroup>
         <thead className="sticky top-0 z-10 bg-background [&_th]:border-b">
@@ -1455,6 +1515,8 @@ const TorrentColumnCell = memo(function TorrentColumnCell({
       "max-w-0 min-w-0 overflow-hidden align-middle",
       column.numeric && "font-mono text-xs",
       !isProgress && "text-ellipsis whitespace-nowrap",
+      // An empty value is gray in every column, never in the column's own color (Down blue, Up green).
+      text === EMPTY_CELL && "text-muted-foreground",
       last && "pr-3.5"
     ),
     children: (

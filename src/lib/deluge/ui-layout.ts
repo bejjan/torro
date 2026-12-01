@@ -341,3 +341,37 @@ export function activityPanelLayout(height: number): ActivityPanelLayout {
     host: height >= 300,
   };
 }
+
+/** The column that takes the list's spare width on wide windows. */
+export const FILL_COLUMN_ID = "name";
+
+/**
+ * How much wider than its own width the fill column (Name) is drawn: the
+ * space the list has beyond the sum of its columns, so wide windows show more
+ * of each name instead of an empty band on the right. Zero when the columns
+ * already fill or overflow the list.
+ */
+export function fillColumnExtra(available: number, tableMinWidth: number): number {
+  if (!Number.isFinite(available) || !Number.isFinite(tableMinWidth)) return 0;
+  return Math.max(0, Math.floor(available - tableMinWidth));
+}
+
+/**
+ * The saved width after dragging a column's edge by `dx`. A stretched Name
+ * column (`shownWidth` above its saved width) widens from the width on screen,
+ * so the drag shows at once; dragged inward it only lowers its saved minimum,
+ * never raises it; and a widening past the column's maximum keeps the saved
+ * width rather than raising it to the cap.
+ */
+export function resizedColumnWidth(
+  id: string,
+  storedWidth: number,
+  dx: number,
+  shownWidth?: number
+): number {
+  const stretched = shownWidth != null && Number.isFinite(shownWidth) && shownWidth > storedWidth;
+  if (!stretched || dx <= 0) return clampColumnWidth(storedWidth + dx, id);
+  const wanted = shownWidth + dx;
+  const next = clampColumnWidth(wanted, id);
+  return next < wanted ? storedWidth : next;
+}

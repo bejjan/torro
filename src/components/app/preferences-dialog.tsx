@@ -196,7 +196,7 @@ export function PreferencesDialog({
       setCoreSaved(cloneConfig(core));
       setWebSaved(cloneConfig(web));
       onWebConfigChange?.(web);
-      toast.success("Preferences saved");
+      toast.success("Settings saved");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
     }
@@ -209,7 +209,7 @@ export function PreferencesDialog({
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className={LARGE_DIALOG_CLASS}>
-          <DialogTitleBar>Preferences</DialogTitleBar>
+          <DialogTitleBar>Settings</DialogTitleBar>
           <TransmissionPreferences
             open={open}
             onOpenChange={onOpenChange}
@@ -224,7 +224,7 @@ export function PreferencesDialog({
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className={LARGE_DIALOG_CLASS}>
-          <DialogTitleBar>Preferences</DialogTitleBar>
+          <DialogTitleBar>Settings</DialogTitleBar>
           <QBittorrentPreferences
             open={open}
             onOpenChange={onOpenChange}
@@ -238,7 +238,7 @@ export function PreferencesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={LARGE_DIALOG_CLASS}>
-        <DialogTitleBar>Preferences</DialogTitleBar>
+        <DialogTitleBar>Settings</DialogTitleBar>
         <div className={PREF_DIALOG_SPLIT_CLASS}>
           <nav className={PREF_DIALOG_NAV_CLASS}>
             {CORE_NAV_GROUPS.map((group) => (

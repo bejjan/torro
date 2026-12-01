@@ -22,7 +22,7 @@ assert.doesNotMatch(sheet, /sidebar-glass/);
 // with the sidebar shown, so resizing or hiding the sidebar keeps the two in step.
 assert.match(shell, /const sidebarInset = !mobile && showSidebar \? sidebarWidth : 0;/);
 assert.match(split, /\{sidebarInset > 0 \? \(/);
-assert.match(split, /className="isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"/);
+assert.match(split, /className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"/);
 assert.match(split, /marginLeft: -sidebarInset,\s*\[TORRENT_LIST_INSET_VAR\]: `\$\{sidebarInset\}px`,/);
 assert.equal(TORRENT_LIST_INSET_VAR, "--torrent-list-inset");
 assert.ok(
