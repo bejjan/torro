@@ -52,6 +52,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-is-mobile";
+import { usePanePresence } from "@/hooks/use-pane-presence";
 import { clientCapabilities, getStoredClientKind, rpc } from "@/lib/deluge/client";
 import { isSessionExpiredMessage } from "@/lib/deluge/session-expired";
 import { GRID_KEYS } from "@/lib/deluge/keys";
@@ -550,6 +551,15 @@ export function TorrentShell({
   const selectedIds = useMemo(() => [...selected], [selected]);
   const primary = activeId && ui?.torrents?.[activeId] ? activeId : selectedIds[0] ?? null;
   const primaryTorrent = primary ? (ui?.torrents?.[primary] as TorrentStatus | undefined) : null;
+  /** The docked details pane slides in and out very quickly; it stays mounted while closing. */
+  const detailsPaneRef = useRef<HTMLDivElement>(null);
+  // `paneDock` lags `detailsDock` while the pane slides out of its old edge before moving.
+  const { id: paneId, edge: paneDock } = usePanePresence(
+    mobile ? null : primary,
+    detailsPaneRef,
+    detailsDock === "right" ? "right" : "bottom"
+  );
+  const paneTorrent = paneId ? (ui?.torrents?.[paneId] as TorrentStatus | undefined) : null;
   const stats = ui?.stats as SessionStats | null;
   const downloadRate = sessionRates.download;
   const uploadRate = sessionRates.upload;
@@ -1037,10 +1047,8 @@ export function TorrentShell({
         ) : null}
         <div
           ref={mainColRef}
-          className={cn(
-            "flex min-h-0 min-w-0 flex-1",
-            !mobile && detailsDock === "right" && primary ? "flex-row" : "flex-col"
-          )}
+          // relative: the right-docked details pane floats over the list's right edge.
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {/*
             The list bleeds left under the sidebar by the sidebar's width, and TorrentTable pads its
@@ -1060,29 +1068,34 @@ export function TorrentShell({
             {table}
             {listSummary}
           </div>
-          {!mobile && primary ? (
+          {!mobile && paneId ? (
             <div
+              ref={detailsPaneRef}
               className={cn(
-                "relative min-h-0 min-w-0 shrink-0",
-                detailsDock === "right" ? "self-stretch border-l" : "border-t"
+                "min-h-0 min-w-0 shrink-0",
+                // Docked right, the pane overlays the list instead of taking its width, so a
+                // stretched Name column keeps its width and the columns do not shift.
+                paneDock === "right"
+                  ? "absolute inset-y-0 right-0 z-30 border-l bg-background shadow-xl"
+                  : "relative border-t"
               )}
-              data-details-dock={detailsDock}
+              data-details-dock={paneDock}
               style={
-                detailsDock === "right"
+                paneDock === "right"
                   ? { width: detailsWidth, minWidth: DETAILS_MIN_WIDTH }
                   : { height: detailsHeight, minHeight: DETAILS_MIN_HEIGHT, maxHeight: "70vh" }
               }
             >
               <DragResizeHandle
-                variant={detailsDock === "right" ? "sidebar" : "row"}
-                edge={detailsDock === "right" ? "start" : "end"}
+                variant={paneDock === "right" ? "sidebar" : "row"}
+                edge={paneDock === "right" ? "start" : "end"}
                 ariaLabel="Resize torrent details"
-                onDelta={detailsDock === "right" ? resizeDetailsWidth : resizeDetails}
+                onDelta={paneDock === "right" ? resizeDetailsWidth : resizeDetails}
               />
               <div className="h-full min-h-0 overflow-hidden">
                 <TorrentDetails
-                  torrentId={primary}
-                  torrent={primaryTorrent ?? null}
+                  torrentId={paneId}
+                  torrent={paneTorrent ?? null}
                   className="h-full"
                   variant="panel"
                   dock={detailsDock}
