@@ -325,10 +325,12 @@ assert.deepEqual(parseLocationHistory('"x"'), {});
   assert.match(input, /onValueChange\(next\);/);
   // Matching is the pure module's, not Base UI's filter and not inline code.
   assert.match(input, /const shown = locationSuggestions\(locations, value, typed\);/);
-  assert.match(input, /filteredItems=\{shown\}/);
+  // The release-name completion goes first, merged by the pure module too.
+  assert.match(input, /const listed = withReleaseFolder\(shown, completion\);/);
+  assert.match(input, /filteredItems=\{listed\}/);
   assert.doesNotMatch(input, /toLowerCase|\.includes\(|\.filter\(/);
   // Only open with something to show, so Return and Escape are never spent on an empty list.
-  assert.match(input, /open=\{open && shown\.length > 0\}/);
+  assert.match(input, /open=\{open && listed\.length > 0\}/);
   // Typing never highlights by itself: Return on typed text is left to the form.
   // Arrow Down opening the list does, so Return then picks instead of submitting.
   assert.match(input, /autoHighlight=\{openedByArrow \? "always" : false\}/);
@@ -348,6 +350,7 @@ assert.deepEqual(parseLocationHistory('"x"'), {});
   assert.equal(add.match(/<LocationInput\b/g)?.length, 2);
   assert.match(add, /<LocationInput\s+inputRef=\{locationInputRef\}\s+id="add-download-location"/);
   assert.match(add, /<LocationInput\s+id="add-move-completed"/);
+  assert.equal(add.match(/releaseFolder=\{releaseFolder\}/g)?.length, 2, "both add path fields complete from the name");
   const submit = add.slice(add.indexOf("async function submit()"), add.indexOf("return (", add.indexOf("async function submit()")));
   assert.equal(submit.match(/locationHistory\.remember\(/g)?.length, 2);
   assert.ok(
