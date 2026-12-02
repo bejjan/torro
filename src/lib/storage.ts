@@ -85,6 +85,15 @@ export function readSessionStorage(key: string): string | null {
   }
 }
 
+export function writeSessionStorage(key: string, value: string) {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    /* quota / private mode */
+  }
+}
+
 export function removeSessionStorage(key: string) {
   if (typeof window === "undefined") return;
   try {

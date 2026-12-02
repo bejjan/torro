@@ -21,7 +21,7 @@ Licensed under [GPL-3.0](./LICENSE).
 - On wide windows the Name column takes the spare width
 - Row menu for pause / resume / remove / queue / move / recheck
 - Details pane docks at the bottom or the right; columns can be shown, hidden, reordered, and resized
-- Add by `.torrent` file (picker, or drag and drop anywhere in the window), magnet link, or URL
+- Add by `.torrent` file (picker, or drag and drop anywhere in the window), magnet link, or URL, from one add button that remembers your usual source
 - Download-folder fields remember the folders you have used and search them as you type
 - Translucent sidebar: when the list is scrolled sideways, rows show through it, blurred
 - Activity monitor in the sidebar: live rates and a chart with a hover readout; drag its edge taller for totals, connections, free space, and the external IP
@@ -58,7 +58,7 @@ Rest the pointer on a row for the full name and the most-used actions.
 
 ### Add torrents
 
-Add a file, a magnet link, or a URL from the sidebar, or drop `.torrent` files anywhere. Each queued torrent gets its own download folder, file priorities, and options before it is added.
+Add a file, a magnet link, or a URL from the sidebar's add button (File by default; the arrow beside it picks another source, which then becomes the default), or drop `.torrent` files anywhere. Each queued torrent gets its own download folder, file priorities, and options before it is added.
 
 <p align="center">
   <img src="docs/screenshots/add-torrent.png" alt="torro add torrents dialog with a queued torrent, its download location and file list" />

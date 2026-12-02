@@ -64,7 +64,18 @@ function specForPage(pageId: string): Spec {
   return PAGE_ICONS[pageId] ?? { Icon: Puzzle, tint: "purple" };
 }
 
+/** torro's own page shows its mark: the red tile and white T from /logo.svg, the same size as the other tiles. */
+function TorroNavIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 64 64" className="size-5 shrink-0">
+      <rect width="64" height="64" rx="16" fill="#FF0020" />
+      <path fill="#fff" d="M13 16 20 22h24l7-6v12H35v19q0 3-3 3t-3-3V28H13Z" />
+    </svg>
+  );
+}
+
 export function PrefNavIcon({ pageId }: { pageId: string }) {
+  if (pageId === "torro") return <TorroNavIcon />;
   const { Icon, tint } = specForPage(pageId);
   return (
     <span
