@@ -292,10 +292,10 @@ assert.equal(
 );
 
 assert.match(brand, /wordmarkClassName/);
-assert.match(brand, /min-w-0 truncate font-heading/);
+assert.match(brand, /aria-label="torro"/);
+assert.match(brand, /fill="currentColor"/);
 assert.match(brand, /shrink-0/);
 assert.match(brand, /\/logo\.svg/);
-assert.match(brand, />\s*torro\s*</);
 assert.doesNotMatch(brand, /bg-primary text-primary-foreground/);
 assert.doesNotMatch(brand, /text-primary/);
 
