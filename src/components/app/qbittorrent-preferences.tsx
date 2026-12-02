@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  TORRO_PREF_PAGE,
+  TorroPrefPage,
+  useTorroPrefPageAvailable,
+} from "@/components/app/browser-integrations";
 import { PrefNavIcon } from "@/components/app/pref-nav-icon";
 import {
   PREF_DIALOG_NAV_CLASS,
@@ -26,6 +31,8 @@ const NAV = [
   { id: "queue", label: "Queue" },
   { id: "network", label: "Network" },
   { id: "interface", label: "Interface" },
+  // torro's own settings (this browser), shown only where there are some.
+  TORRO_PREF_PAGE,
 ];
 
 function bytesToKib(value: unknown): number {
@@ -44,6 +51,7 @@ export function QBittorrentPreferences({
   onWebConfigChange?: (web: Record<string, unknown>) => void;
 }) {
   const [page, setPage] = useState("downloads");
+  const torroPage = useTorroPrefPageAvailable();
   const [core, setCore] = useState<Record<string, unknown>>({});
   const [coreSaved, setCoreSaved] = useState<Record<string, unknown>>({});
   const [web, setWeb] = useState<Record<string, unknown>>({});
@@ -105,7 +113,7 @@ export function QBittorrentPreferences({
     <>
       <div className={PREF_DIALOG_SPLIT_CLASS}>
         <nav className={PREF_DIALOG_NAV_CLASS}>
-          {NAV.map((item) => (
+          {NAV.filter((item) => torroPage || item.id !== TORRO_PREF_PAGE.id).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -343,6 +351,7 @@ export function QBittorrentPreferences({
                 </PrefSection>
               </PrefPage>
             ) : null}
+            {page === TORRO_PREF_PAGE.id ? <TorroPrefPage /> : null}
             {page === "interface" ? (
               <PrefPage title="Interface" description="How torro looks while connected to qBittorrent.">
                 <PrefSection title="Appearance">

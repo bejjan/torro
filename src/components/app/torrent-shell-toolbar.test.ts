@@ -83,18 +83,23 @@ assert.match(appSidebar, /<nav aria-label="Actions"/);
 const nav = appSidebar.slice(appSidebar.indexOf("<nav"), appSidebar.indexOf("</nav>"));
 assert.ok(nav.indexOf("{searchOpen ?") < nav.indexOf("{addActions}"), "Search leads the list");
 assert.ok(nav.indexOf("{addActions}") < nav.indexOf('label="Settings…"'), "Settings ends the list");
-// The first add row is named by its source, with a file icon.
+// One add button, named by its chosen source (File by default), with that source's icon.
 // Rows that open a dialog end in an ellipsis.
-assert.match(dialogs, /const SIDEBAR_ADD_FILE_LABEL = "Add file…";/);
-assert.match(dialogs, /icon=\{<File \/>\}\s+label=\{SIDEBAR_ADD_FILE_LABEL\}/);
+assert.match(dialogs, /const \[defaultSource, setDefaultSource\] = useState<AddSource>\(readAddSource\);/);
+assert.match(dialogs, /icon=\{ADD_SOURCE_ICONS\[defaultSource\]\}\s+label=\{sidebarLabel\}/);
 assert.match(nav, /\{searchOpen \? \(/);
 assert.match(nav, /aria-label="Close search"/);
 assert.match(appSidebar, /hint=\{searchHint\}/);
 assert.match(sidebarShell, /searchHint=\{shortcutHints\.search\}/);
 assert.match(shell, /shortcutHint=\{shortcutHints\.add\}/);
-// The add rows: Add torrent, then magnet and URL, replacing the split button's menu.
-assert.match(dialogs, /label="Add magnet…" onClick=\{\(\) => setSourcePrompt\("magnet"\)\}/);
-assert.match(dialogs, /label="Add from URL…" onClick=\{\(\) => setSourcePrompt\("url"\)\}/);
+// File, magnet and URL share that button: a chevron at its right end picks the source,
+// which runs and becomes the default. No separate magnet and URL rows.
+assert.match(dialogs, /aria-label="Choose how to add a torrent"/);
+assert.match(dialogs, /<AddSourceMenuItems current=\{source\} onPick=\{onPick\} \/>/);
+assert.match(dialogs, /function chooseSource\(source: AddSource\) \{\s*setDefaultSource\(source\);\s*writeAddSource\(source\);/);
+assert.match(dialogs, /function pickDefaultAdd\(\) \{\s*runSource\(defaultSource\);/);
+assert.doesNotMatch(dialogs, /label="Add magnet…"/);
+assert.doesNotMatch(dialogs, /label="Add from URL…"/);
 const navItem = readFileSync(join(dir, "sidebar-nav-item.tsx"), "utf8");
 assert.match(navItem, /export const SIDEBAR_NAV_ITEM_CLASS/);
 assert.match(navItem, /export function SidebarNavItem/);

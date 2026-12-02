@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
  * Phones keep the top bar, since their sidebar is a sheet that is usually closed.
  */
 export function AppSidebar({
+  watchFolder,
   addActions,
   search,
   searchOpen,
@@ -41,6 +42,8 @@ export function AppSidebar({
   onSignOut,
   className,
 }: {
+  /** The watched folder's row, above the add rows (absent unless a folder is watched). */
+  watchFolder?: ReactNode;
   /** The Add file, Add magnet and Add from URL rows. */
   addActions: ReactNode;
   /** The search field, in place of the Search row while `searchOpen`. */
@@ -121,6 +124,7 @@ export function AppSidebar({
         ) : (
           <SidebarNavItem icon={<Search />} label="Search" hint={searchHint} onClick={onOpenSearch} />
         )}
+        {watchFolder}
         {addActions}
         {/* Rows that open a dialog end in an ellipsis; Search does not. */}
         <SidebarNavItem icon={<Settings />} label="Settings…" onClick={onPreferences} />

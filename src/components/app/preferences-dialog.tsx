@@ -16,6 +16,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  TORRO_PREF_PAGE,
+  TorroPrefPage,
+  useTorroPrefPageAvailable,
+} from "@/components/app/browser-integrations";
 import { NotifyTestButton } from "@/components/app/notify-test-button";
 import { PrefNavIcon } from "@/components/app/pref-nav-icon";
 import {
@@ -105,6 +110,8 @@ const CORE_NAV_GROUPS: { label: string; pages: { id: string; label: string }[] }
       { id: "plugins", label: "Plugins" },
     ],
   },
+  // torro's own settings (this browser), shown only where there are some.
+  { label: TORRO_PREF_PAGE.label, pages: [TORRO_PREF_PAGE] },
 ];
 
 async function fetchPluginLists(): Promise<{ available: string[]; enabled: string[] }> {
@@ -154,6 +161,7 @@ export function PreferencesDialog({
   const [available, setAvailable] = useState<string[]>([]);
   const [enabled, setEnabled] = useState<string[]>([]);
   const [languages, setLanguages] = useState<WebLanguage[] | null>(null);
+  const torroPage = useTorroPrefPageAvailable();
 
   function commitWeb(next: Record<string, unknown>) {
     setWeb(next);
@@ -241,7 +249,7 @@ export function PreferencesDialog({
         <DialogTitleBar>Settings</DialogTitleBar>
         <div className={PREF_DIALOG_SPLIT_CLASS}>
           <nav className={PREF_DIALOG_NAV_CLASS}>
-            {CORE_NAV_GROUPS.map((group) => (
+            {CORE_NAV_GROUPS.filter((group) => torroPage || !group.pages.includes(TORRO_PREF_PAGE)).map((group) => (
               <NavGroup
                 key={group.label}
                 title={group.label}
@@ -274,6 +282,7 @@ export function PreferencesDialog({
               {page === "cache" && <CachePage core={core} setCore={setCore} />}
               {page === "daemon" && <DaemonPage core={core} setCore={setCore} />}
               {page === "other" && <OtherPage core={core} setCore={setCore} />}
+              {page === TORRO_PREF_PAGE.id && <TorroPrefPage />}
               {page === "interface" && (
                 <InterfacePage
                   web={web}
