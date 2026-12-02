@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, Loader2 } from "lucide-react";
+import { ChevronLeft, Gauge, Library, Loader2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Brand } from "@/components/app/brand";
+import { LoginArt } from "@/components/app/login-art";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -141,20 +141,35 @@ function submitFormOnInputEnter(event: React.KeyboardEvent<HTMLFormElement>, bus
   if (!busy) event.currentTarget.requestSubmit();
 }
 
+/** Taller inputs than the app's dense default, for the sign-in form. */
+const FIELD_CLASS = "h-10 rounded-xl px-3";
+
+const OPTION_SELECTED =
+  "border-primary bg-primary/[0.06] ring-1 ring-primary dark:bg-primary/[0.12]";
+const OPTION_IDLE = "border-border hover:border-foreground/20 hover:bg-muted/40";
+
 function optionRowClass(selected: boolean, align: "center" | "start" = "center") {
   return cn(
-    "flex w-full cursor-pointer gap-2.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+    "flex w-full cursor-pointer gap-3 rounded-xl border px-3 py-2.5 text-left transition-[background-color,border-color,box-shadow]",
     align === "start" ? "items-start" : "items-center",
-    "outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-    selected ? "border-primary/40 bg-muted/60" : "border-border hover:bg-muted/30"
+    "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    selected ? OPTION_SELECTED : OPTION_IDLE
   );
 }
 
 function optionTileClass(selected: boolean) {
   return cn(
-    "flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-lg border px-2 py-2 text-center transition-colors",
+    "flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-xl border px-2 pt-3 pb-2.5 text-center transition-[background-color,border-color,box-shadow]",
     "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-    selected ? "border-primary bg-muted/40" : "border-border hover:bg-muted/25"
+    selected ? OPTION_SELECTED : OPTION_IDLE
+  );
+}
+
+function CatalogIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+      <Icon className="size-4" />
+    </span>
   );
 }
 
@@ -189,12 +204,12 @@ function OptionGroup<T extends string>({
   }
 
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 gap-2">
       <Label>{label}</Label>
       <div
         role="radiogroup"
         aria-label={label}
-        className={layout === "tiles" ? "grid grid-cols-3 gap-1.5" : "grid gap-1.5"}
+        className={layout === "tiles" ? "grid grid-cols-3 gap-2" : "grid gap-2"}
         onKeyDown={onKeyDown}
       >
         {options.map((option) => {
@@ -240,11 +255,11 @@ function ClientPicker({
             <img
               src={option.icon.src}
               alt=""
-              width={40}
-              height={40}
-              className="size-10 object-contain"
+              width={36}
+              height={36}
+              className="size-9 object-contain"
             />
-            <span className="text-center text-xs font-semibold leading-tight">{option.label}</span>
+            <span className="text-center text-xs font-medium leading-tight">{option.label}</span>
           </>
         ),
       }))}
@@ -258,7 +273,7 @@ function ClientPicker({
  */
 function PasswordField({ kind, autoFocus }: { kind: ClientKind; autoFocus: boolean }) {
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 gap-2">
       <Label htmlFor="daemon-password">Password</Label>
       <Input
         id="daemon-password"
@@ -267,7 +282,7 @@ function PasswordField({ kind, autoFocus }: { kind: ClientKind; autoFocus: boole
         type="password"
         autoComplete="current-password"
         autoFocus={autoFocus}
-        className="min-w-0"
+        className={cn(FIELD_CLASS, "min-w-0")}
       />
     </div>
   );
@@ -457,22 +472,20 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
   }
 
   return (
-    <div className="relative flex min-h-svh min-w-0 flex-col items-center justify-center overflow-y-auto bg-background px-3 py-8 sm:px-4 sm:py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,oklch(0.45_0_0/0.08),transparent_55%)]" />
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-      <div className="relative my-auto flex w-full min-w-0 max-w-[25rem] flex-col items-center gap-4">
-        <Brand markClassName="size-9" wordmarkClassName="text-2xl" />
-        <Card className="w-full min-w-0 py-6 ring-1 ring-primary/15 [--card-spacing:--spacing(5)]">
-        <CardHeader className="gap-2">
-          <div className="flex min-h-8 min-w-0 items-center gap-2">
+    <div className="relative grid min-h-svh min-w-0 bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <main className="relative flex min-w-0 flex-col px-5 py-5 sm:px-8 lg:px-12 lg:py-8">
+        <header className="flex min-w-0 items-center justify-between gap-3">
+          <Brand markClassName="size-8" wordmarkClassName="text-lg" />
+          <ThemeToggle />
+        </header>
+        <div className="mx-auto my-auto flex w-full min-w-0 max-w-[25rem] flex-col gap-7 py-10">
+          <div className="grid min-w-0 gap-1.5">
             {view === "demo" ? (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                aria-label="Back"
+                size="sm"
+                className="mb-2 -ml-2 w-fit text-muted-foreground"
                 onClick={() => {
                   setError(null);
                   setFocusPassword(true);
@@ -480,15 +493,21 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                 }}
               >
                 <ChevronLeft />
+                Back
               </Button>
             ) : null}
-            <CardTitle className="text-xl">{view === "demo" ? "Demo" : "Sign in"}</CardTitle>
+            <h1 className="font-heading text-3xl font-semibold tracking-tight">
+              {view === "demo" ? "Demo mode" : "Sign in"}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {view === "demo"
+                ? "Try torro with a built-in catalog. No server needed."
+                : `Connect to your ${clientDisplayName(kind)} server.`}
+            </p>
           </div>
-        </CardHeader>
-        <CardContent>
           {view === "demo" ? (
             <form
-              className="flex min-w-0 flex-col gap-3.5"
+              className="flex min-w-0 flex-col gap-5"
               onSubmit={onDemoSubmit}
               onKeyDown={(event) => submitFormOnInputEnter(event, busy)}
             >
@@ -502,25 +521,31 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     id: "sample",
                     align: "start",
                     children: (
-                      <span>
-                        <span className="block text-sm font-medium">Sample library</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          Built-in handful of torrents. No daemon.
+                      <>
+                        <CatalogIcon icon={Library} />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium">Sample library</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            Built-in handful of torrents. No daemon.
+                          </span>
                         </span>
-                      </span>
+                      </>
                     ),
                   },
                   {
                     id: "loadtest",
                     align: "start",
                     children: (
-                      <span>
-                        <span className="block text-sm font-medium">Load test</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          Generated catalog. Default {ADMIN_DEMO_DEFAULT_COUNT.toLocaleString()}{" "}
-                          torrents, up to {ADMIN_DEMO_MAX_COUNT.toLocaleString()}.
+                      <>
+                        <CatalogIcon icon={Gauge} />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium">Load test</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            Generated catalog. Default {ADMIN_DEMO_DEFAULT_COUNT.toLocaleString()}{" "}
+                            torrents, up to {ADMIN_DEMO_MAX_COUNT.toLocaleString()}.
+                          </span>
                         </span>
-                      </span>
+                      </>
                     ),
                   },
                 ]}
@@ -529,7 +554,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                 <DemoLoadtestFields admin={admin} onChange={persistAdmin} />
               ) : null}
               {error ? (
-                <Alert variant="destructive">
+                <Alert variant="destructive" className="rounded-xl">
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               ) : null}
@@ -544,18 +569,18 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
             </form>
           ) : (
             <form
-              className="relative flex min-w-0 flex-col gap-3.5"
+              className="relative flex min-w-0 flex-col gap-5"
               method="post"
               onSubmit={onConnectSubmit}
               onKeyDown={(event) => submitFormOnInputEnter(event, busy)}
             >
               <ClientPicker kind={kind} onChange={onKindChange} />
-              <div className="grid min-w-0 gap-1.5">
-                <div className="grid grid-cols-[minmax(0,1fr)_4.75rem] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
+              <div className="grid min-w-0 gap-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-end gap-2.5">
                   <Label htmlFor="daemon-url">Web URL</Label>
                   <Label htmlFor="daemon-port">Port</Label>
                 </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_4.75rem] gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
+                <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2.5">
                   <Input
                     id="daemon-url"
                     name="url"
@@ -565,7 +590,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     onBlur={onUrlBlur}
                     autoComplete="url"
                     inputMode="url"
-                    className="min-w-0"
+                    className={cn(FIELD_CLASS, "min-w-0")}
                   />
                   <Input
                     id="daemon-port"
@@ -575,12 +600,13 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     name="port"
                     inputMode="numeric"
                     aria-label={`${clientDisplayName(kind)} port`}
+                    className={FIELD_CLASS}
                   />
                 </div>
               </div>
               {clientUsesUsername(kind) ? (
-                <div className="grid grid-cols-2 items-end gap-2">
-                  <div className="grid min-w-0 gap-1.5">
+                <div className="grid grid-cols-2 items-end gap-2.5">
+                  <div className="grid min-w-0 gap-2">
                     <Label htmlFor="daemon-username">Username</Label>
                     <Input
                       id="daemon-username"
@@ -591,13 +617,13 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                       autoComplete="username"
                       autoCapitalize="none"
                       spellCheck={false}
-                      className="min-w-0"
+                      className={cn(FIELD_CLASS, "min-w-0")}
                     />
                   </div>
                   <PasswordField kind={kind} autoFocus={focusPassword} />
                 </div>
               ) : (
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   {/*
                     Deluge has no account name, but password managers still look
                     for one. Without a username field here, Apple's iCloud
@@ -619,19 +645,24 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                   <PasswordField kind={kind} autoFocus={focusPassword} />
                 </div>
               )}
-              <label className="flex items-center justify-between gap-3 text-sm leading-snug">
-                <span>Allow self-signed TLS</span>
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-3 text-sm leading-snug transition-colors hover:bg-muted/40">
+                <span className="grid gap-0.5">
+                  <span className="font-medium">Allow self-signed TLS</span>
+                  <span className="text-xs text-muted-foreground">
+                    For servers with their own certificate.
+                  </span>
+                </span>
                 <Switch
                   checked={tlsInsecure}
                   onCheckedChange={(v) => setTlsInsecure(v === true)}
                 />
               </label>
               {error ? (
-                <Alert variant="destructive">
+                <Alert variant="destructive" className="rounded-xl">
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               ) : null}
-              <div className="flex gap-2.5">
+              <div className="flex gap-2.5 pt-1">
                 <Button
                   type="button"
                   variant="outline"
@@ -648,9 +679,13 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
               </div>
             </form>
           )}
-        </CardContent>
-      </Card>
-      </div>
+        </div>
+      </main>
+      <aside className="relative hidden p-3 lg:sticky lg:top-0 lg:order-first lg:block lg:h-svh">
+        <div className="relative h-full overflow-hidden rounded-[1.75rem] ring-1 ring-foreground/5">
+          <LoginArt />
+        </div>
+      </aside>
     </div>
   );
 }
@@ -667,7 +702,7 @@ function DemoLoadtestFields({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5 rounded-xl bg-muted/50 p-3">
       <div className="grid grid-cols-2 gap-2">
         <div className="grid gap-1">
           <Label htmlFor="admin-torrent-count" className="text-xs text-muted-foreground">
