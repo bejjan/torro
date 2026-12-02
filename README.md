@@ -45,7 +45,7 @@ Light-mode desktop views of the current UI, taken in demo mode. To retake them, 
 Pick a client, enter its address, and sign in, or start the demo.
 
 <p align="center">
-  <img src="docs/screenshots/sign-in.png" width="480" alt="torro sign-in screen with the Deluge, Transmission and qBittorrent choices" />
+  <img src="docs/screenshots/sign-in.png" alt="torro sign-in screen: the torro logo drawn in red cells on the left, and the sign-in form with the Deluge, Transmission and qBittorrent choices on the right" />
 </p>
 
 ### Hover card
