@@ -48,9 +48,15 @@ assert.match(read("pref-nav-icon.tsx"), /if \(pageId === "torro"\) return <Torro
 // Folder permission is asked for only from a click, never on load.
 {
   const watch = read("watch-folder.tsx");
-  const requests = watch.match(/requestPermission/g) ?? [];
-  assert.equal(requests.length, 1);
-  assert.match(watch, /const resume = useCallback\(async \(\) => \{[\s\S]*?handle\.requestPermission/);
+  assert.doesNotMatch(watch, /requestPermission/);
+  assert.equal((watch.match(/resumeWatchPermission\(/g) ?? []).length, 1);
+  assert.match(watch, /const resume = useCallback\(async \(\) => \{[\s\S]*?await resumeWatchPermission\(handle,/);
+  const resume = readFileSync(join(process.cwd(), "src/lib/watch-folder/resume.ts"), "utf8");
+  assert.equal((resume.match(/\.requestPermission\?\.\(/g) ?? []).length, 1);
+  // A read that fails while watching never leaves the folder looking watched.
+  assert.match(watch, /setPermission\(state === "granted" \? "prompt" : state\)/);
+  // Choosing the folder again opens the picker in it.
+  assert.match(watch, /startIn: handle \?\? "downloads"/);
 }
 
 // The wizard: one step per supported feature, art for each, and Settings can reopen it.
