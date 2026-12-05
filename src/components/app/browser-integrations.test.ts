@@ -57,6 +57,11 @@ assert.match(read("pref-nav-icon.tsx"), /if \(pageId === "torro"\) return <Torro
   assert.match(watch, /setPermission\(state === "granted" \? "prompt" : state\)/);
   // Choosing the folder again opens the picker in it.
   assert.match(watch, /startIn: handle \?\? "downloads"/);
+  // Lost access is asked for again on the first click that opens no picker, once per loss, never after a "no".
+  assert.match(watch, /const askOnClick = Boolean\(handle\) && enabled && permission === "prompt";/);
+  assert.match(watch, /askOnFirstFreeClick\(\{\s*target: document,\s*pickerOpens: \(\) => pickerOpensRef\.current,/);
+  assert.match(watch, /if \(!picker\) return false;\s*pickerOpensRef\.current \+= 1;/);
+  assert.match(watch, /if \(!handle\) return;\s*askedRef\.current = true;/);
 }
 
 // The wizard: one step per supported feature, art for each, and Settings can reopen it.
