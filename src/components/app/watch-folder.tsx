@@ -29,6 +29,7 @@ import {
   saveWatchFolderHandle,
   type WatchDirectoryHandle,
 } from "@/lib/watch-folder/handle-store";
+import { askOnFirstFreeClick } from "@/lib/watch-folder/ask-on-click";
 import { resumeFailureHint, resumeWatchPermission } from "@/lib/watch-folder/resume";
 import {
   EMPTY_SEEN_INDEX,
@@ -150,6 +151,13 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
   const [allFiles, setAllFiles] = useState<readonly WatchedFile<File>[]>([]);
   const [error, setError] = useState<string | null>(null);
   const scannerRef = useRef<WatchFolderScanner<File> | null>(null);
+  /** Folder pickers opened so far: a click that opened one does not also ask for access. */
+  const pickerOpensRef = useRef(0);
+  /**
+   * Access was asked for since it last worked, by a click on Resume or the first
+   * click anywhere: one ask per loss, so a refusal is not repeated on every click.
+   */
+  const askedRef = useRef(false);
 
   useEffect(() => {
     if (!supported) return;
@@ -233,6 +241,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
   const chooseFolder = useCallback(async () => {
     const picker = (window as unknown as { showDirectoryPicker?: DirectoryPicker }).showDirectoryPicker;
     if (!picker) return false;
+    pickerOpensRef.current += 1;
     let picked: WatchDirectoryHandle;
     try {
       // Choosing the same folder again (to allow reading it) starts in it.
@@ -253,6 +262,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
       });
     }
     toast.dismiss(RESUME_TOAST_ID);
+    askedRef.current = false;
     writeWatchFolderEnabled(true);
     setEnabledState(true);
     setNewFiles([]);
@@ -272,6 +282,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
    */
   const resume = useCallback(async () => {
     if (!handle) return;
+    askedRef.current = true;
     const offerChoose = (description: string) =>
       toast.message(`torro can’t read “${handle.name}” yet`, {
         id: RESUME_TOAST_ID,
@@ -283,6 +294,7 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
       onSlow: () => offerChoose(resumeFailureHint("slow")),
     });
     if (outcome === "granted") {
+      askedRef.current = false;
       toast.dismiss(RESUME_TOAST_ID);
       setError(null);
       setPermission("granted");
@@ -292,6 +304,25 @@ export function WatchFolderProvider({ children }: { children: ReactNode }) {
     setPermission(outcome === "denied" ? "denied" : "prompt");
     offerChoose(resumeFailureHint(outcome));
   }, [handle, chooseFolder]);
+
+  // When access was lost (after a restart, say), the first click anywhere asks
+  // for it again, so "Resume watching" is rarely needed. Not after the browser
+  // was told no: that answer stands until Resume or choosing the folder again.
+  const resumeRef = useRef(resume);
+  useEffect(() => {
+    resumeRef.current = resume;
+  }, [resume]);
+  const askOnClick = Boolean(handle) && enabled && permission === "prompt";
+  useEffect(() => {
+    if (!askOnClick) return;
+    return askOnFirstFreeClick({
+      target: document,
+      pickerOpens: () => pickerOpensRef.current,
+      ask: () => {
+        if (!askedRef.current) void resumeRef.current();
+      },
+    });
+  }, [askOnClick]);
 
   const forget = useCallback(async () => {
     scannerRef.current?.dispose();
