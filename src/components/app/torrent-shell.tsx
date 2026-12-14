@@ -829,7 +829,7 @@ export function TorrentShell({
       style={{ left: "var(--torrent-list-inset, 0px)", right: 0 }}
     >
       {listSummaryText ? (
-        <span className="rounded-full bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10 tabular">
+        <span className="rounded-full popup-glass bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-popup ring-1 ring-foreground/10 tabular">
           {listSummaryText}
         </span>
       ) : null}

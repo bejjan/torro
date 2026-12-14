@@ -239,7 +239,7 @@ assert.match(shell, /selectedIds\.length \? `\$\{selectedIds\.length\.toLocaleSt
 // Shown as a snackbar at the bottom of the list, not in the sidebar or the phone sheet.
 assert.match(shell, /\{table\}\s*\{listSummary\}/);
 assert.match(shell, /role="status"\s+aria-live="polite"\s+data-slot="list-summary"\s+className="pointer-events-none absolute bottom-4/);
-assert.match(shell, /\{listSummaryText \? \(\s*<span className="rounded-full bg-popover/);
+assert.match(shell, /\{listSummaryText \? \(\s*<span className="rounded-full popup-glass bg-popover/);
 assert.doesNotMatch(sidebarShell, /listSummary/);
 assert.doesNotMatch(shell, /<SheetTitle>Filters<\/SheetTitle>\s*\{listSummary\}/);
 const monitor = readFileSync(join(dir, "session-monitor.tsx"), "utf8");
