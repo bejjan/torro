@@ -5,6 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --shadow-popup: var(--popup-shadow);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -83,6 +84,9 @@
   --sidebar: oklch(0.985 0 0);
   /* Translucent sidebar tint: composites to --sidebar over --background. */
   --sidebar-glass: oklch(0.975 0 0 / 60%);
+  /* Menus, popovers and selects: see .popup-glass. */
+  --popover-glass: oklch(1 0 0 / 74%);
+  --popup-shadow: 0 0 0 0.5px oklch(0 0 0 / 4%), 0 2px 6px oklch(0 0 0 / 6%), 0 12px 32px -4px oklch(0 0 0 / 20%);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.546 0.215 262.88);
   --sidebar-primary-foreground: oklch(0.99 0.005 255);
@@ -125,6 +129,8 @@
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.205 0 0);
   --sidebar-glass: oklch(0.254 0 0 / 55%);
+  --popover-glass: oklch(0.205 0 0 / 68%);
+  --popup-shadow: 0 2px 6px oklch(0 0 0 / 30%), 0 16px 40px -6px oklch(0 0 0 / 55%);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.623 0.185 258);
   --sidebar-primary-foreground: oklch(0.99 0.005 255);
@@ -191,6 +197,29 @@ mark.search-hit {
 @media (prefers-reduced-transparency: reduce) {
   .sidebar-glass {
     background-color: var(--sidebar);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/*
+ * macOS-style popups (menus, popovers, selects, the hover card): slightly see-through, with
+ * what is behind them blurred, and a soft drop shadow (shadow-popup). Opaque where
+ * backdrop-filter is unavailable or the user asks for reduced transparency, like the sidebar.
+ */
+.popup-glass {
+  background-color: var(--popover);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .popup-glass {
+    background-color: var(--popover-glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .popup-glass {
+    background-color: var(--popover);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
