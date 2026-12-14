@@ -14,6 +14,7 @@ import { File as FileIcon, Folder, FolderInput, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { SIDEBAR_NAV_ITEM_CLASS, SidebarNavItemContent } from "@/components/app/sidebar-nav-item";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import {
   WATCH_FOLDER_SEEN_KEY,
@@ -429,8 +430,8 @@ function NewDot({ className }: { className?: string }) {
 /**
  * The watched folder's row in the sidebar, above Add file (or, with the sidebar
  * turned off, a button in the top bar). A blue dot and a count when new
- * `.torrent` files arrived; it opens a foldout listing them, each to add or
- * dismiss. While the browser wants permission again, it reads "Resume
+ * `.torrent` files arrived; it opens a foldout listing them, each to add, or
+ * ticked to add several at once. While the browser wants permission again, it reads "Resume
  * watching" and asks on click. Hidden when not watching.
  */
 export function WatchFolderButton({
@@ -547,6 +548,27 @@ function WatchFolderList({
   /** The title shows the name path-style, /Dia/; the browser gives torro only the folder's own name. */
   const folderPath = watch.folderName ? `/${watch.folderName}/` : "the folder";
   const empty = !fresh.length && !seen.shown.length;
+  // Ticked files, for adding several at once. Only files still listed count, so
+  // one that left the folder (or was added elsewhere) drops out by itself.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const listed = [...fresh, ...seen.shown].map((file) => file.key);
+  const selected = listed.filter((key) => ticked.has(key));
+  const toggle = (keys: readonly string[], on: boolean) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      for (const key of keys) {
+        if (on) next.add(key);
+        else next.delete(key);
+      }
+      return next;
+    });
+  const rowProps = (file: WatchedFile<File>) => ({
+    file,
+    now,
+    checked: ticked.has(file.key),
+    onCheckedChange: (on: boolean) => toggle([file.key], on),
+    onAdd: () => onAdd([file.key]),
+  });
   return (
     <>
       {/* The folder's icon and name; hovering the title shows a pencil to choose another folder. */}
@@ -581,22 +603,16 @@ function WatchFolderList({
         // New files first, each with a blue dot; then the newest of those already seen.
         <div className="max-h-80 overflow-y-auto pb-1" data-slot="watch-folder-files">
           {fresh.length ? (
-            <FileGroup label="New">
+            <FileGroup label="New" keys={fresh.map((file) => file.key)} ticked={ticked} onToggle={toggle}>
               {fresh.map((file) => (
-                <FileRow
-                  key={file.key}
-                  file={file}
-                  isNew
-                  now={now}
-                  onAdd={() => onAdd([file.key])}
-                />
+                <FileRow key={file.key} isNew {...rowProps(file)} />
               ))}
             </FileGroup>
           ) : null}
           {seen.shown.length ? (
-            <FileGroup label="Seen">
+            <FileGroup label="Seen" keys={seen.shown.map((file) => file.key)} ticked={ticked} onToggle={toggle}>
               {seen.shown.map((file) => (
-                <FileRow key={file.key} file={file} now={now} onAdd={() => onAdd([file.key])} />
+                <FileRow key={file.key} {...rowProps(file)} />
               ))}
             </FileGroup>
           ) : null}
@@ -607,7 +623,7 @@ function WatchFolderList({
           ) : null}
         </div>
       )}
-      {fresh.length || watch.error ? (
+      {fresh.length || selected.length || watch.error ? (
         <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
           {watch.error ? (
             <Button
@@ -620,6 +636,16 @@ function WatchFolderList({
             >
               Choose folder…
             </Button>
+          ) : selected.length ? (
+            // Ticked files replace the footer's usual actions with adding them.
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setTicked(new Set())}>
+                Clear
+              </Button>
+              <Button size="sm" onClick={() => onAdd(selected)}>
+                Add {selected.length}…
+              </Button>
+            </>
           ) : (
             <>
               <Button size="sm" variant="ghost" onClick={() => watch.markAllSeen()}>
@@ -638,30 +664,70 @@ function WatchFolderList({
   );
 }
 
-function FileGroup({ label, children }: { label: string; children: ReactNode }) {
+/** New or Seen: a heading whose checkbox ticks every file in the group, and the files. */
+function FileGroup({
+  label,
+  keys,
+  ticked,
+  onToggle,
+  children,
+}: {
+  label: string;
+  keys: readonly string[];
+  ticked: ReadonlySet<string>;
+  onToggle: (keys: readonly string[], on: boolean) => void;
+  children: ReactNode;
+}) {
+  const count = keys.filter((key) => ticked.has(key)).length;
   return (
     <section aria-label={`${label} torrent files`}>
-      <h3 className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">{label}</h3>
+      <div className="flex items-center gap-2.5 pt-2.5 pr-3 pb-1 pl-3">
+        <Checkbox
+          checked={count > 0 && count === keys.length}
+          indeterminate={count > 0 && count < keys.length}
+          aria-label={`Select all ${label.toLowerCase()} files`}
+          onCheckedChange={(on) => onToggle(keys, Boolean(on))}
+        />
+        <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      </div>
       <ul>{children}</ul>
     </section>
   );
 }
 
-/** A .torrent file in the foldout; a new one has a blue dot on its icon. */
+/**
+ * A .torrent file in the foldout; a new one has a blue dot on its icon. Its
+ * checkbox, or a click on its name, ticks it for adding several at once.
+ */
 function FileRow({
   file,
   isNew,
   now,
+  checked,
+  onCheckedChange,
   onAdd,
 }: {
   file: WatchedFile<File>;
   isNew?: boolean;
   now: number;
+  checked: boolean;
+  onCheckedChange: (on: boolean) => void;
   onAdd: () => void;
 }) {
   return (
-    <li className="flex min-w-0 items-center gap-2.5 py-1 pr-3 pl-2" data-new={isNew ? "" : undefined}>
-      <span className="relative ml-1 shrink-0">
+    <li
+      className="flex min-w-0 items-center gap-2.5 py-1 pr-3 pl-3"
+      data-new={isNew ? "" : undefined}
+      data-checked={checked ? "" : undefined}
+      onClick={() => onCheckedChange(!checked)}
+    >
+      <Checkbox
+        checked={checked}
+        aria-label={`Select ${file.name}`}
+        onClick={(event) => event.stopPropagation()}
+        onCheckedChange={(on) => onCheckedChange(Boolean(on))}
+      />
+      <span className="relative shrink-0">
         <FileIcon className="size-4 text-muted-foreground" aria-hidden />
         {isNew ? (
           <span
@@ -680,7 +746,14 @@ function FileRow({
           {formatBytes(file.size)} · {formatFileAge(file.lastModified, now)}
         </p>
       </div>
-      <Button size="xs" variant="outline" onClick={onAdd}>
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={(event) => {
+          event.stopPropagation();
+          onAdd();
+        }}
+      >
         Add…
       </Button>
     </li>
