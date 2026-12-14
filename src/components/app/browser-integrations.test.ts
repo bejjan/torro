@@ -64,6 +64,17 @@ assert.match(read("pref-nav-icon.tsx"), /if \(pageId === "torro"\) return <Torro
   assert.match(watch, /if \(!handle\) return;\s*askedRef\.current = true;/);
 }
 
+// The foldout's files can be ticked, one by one or a whole group, and added together.
+{
+  const watch = read("watch-folder.tsx");
+  assert.match(watch, /const selected = listed\.filter\(\(key\) => ticked\.has\(key\)\);/);
+  assert.match(watch, /<Button size="sm" onClick=\{\(\) => onAdd\(selected\)\}>\s*Add \{selected\.length\}…/);
+  assert.match(watch, /indeterminate=\{count > 0 && count < keys\.length\}/);
+  assert.match(watch, /aria-label=\{`Select \$\{file\.name\}`\}/);
+  // A row's own Add… button and checkbox don't also toggle the row.
+  assert.equal((watch.match(/event\.stopPropagation\(\);?/g) ?? []).length >= 2, true);
+}
+
 // The wizard: one step per supported feature, art for each, and Settings can reopen it.
 {
   const wizard = read("browser-integrations.tsx");
